@@ -1,0 +1,40 @@
+{
+  "name": "@oy/pixel-sdk",
+  "version": "1.0.0",
+  "private": true,
+  "description": "独立的像素上报 SDK（纯 JS ESM，无框架依赖）：12 个广告平台 × 6 个电商事件",
+  "type": "module",
+  "main": "./index.js",
+  "module": "./index.js",
+  "exports": {
+    ".": "./index.js",
+    "./bootstrap": "./bootstrap.js",
+    "./init": "./init.js",
+    "./core/*": "./core/*",
+    "./platforms/*": "./platforms/*",
+    "./events/*": "./events/*"
+  },
+  "files": [
+    "index.js",
+    "init.js",
+    "bootstrap.js",
+    "core",
+    "platforms",
+    "events",
+    "README.md"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "test": "node test/smoke.mjs"
+  },
+  "keywords": [
+    "pixel",
+    "tracking",
+    "tiktok",
+    "facebook",
+    "google-analytics",
+    "snapchat",
+    "pinterest"
+  ],
+  "license": "UNLICENSED"
+}
