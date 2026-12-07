@@ -34,9 +34,56 @@ pixel-sdk/
 
 ## 在项目里引入
 
-本包是源码直出的 ESM（无构建步骤），按项目类型选一种方式。
+本包是源码直出的 ESM（无构建步骤），**推荐用 git 依赖安装**：宿主项目直接 `npm install` 即可，不需要 workspace、不需要相对路径。
 
-**pnpm workspace**（推荐，Checkout-v2 用的是这种）—— 在项目根 `pnpm-workspace.yaml` 里加一行：
+### 方式一：git 依赖（推荐）
+
+仓库地址换成你自己的（下面以 `git@github.com:ouyicart/pixel-sdk.git` 为例），宿主项目里执行：
+
+```bash
+# 装最新 tag
+npm install git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0
+# 或 pnpm
+pnpm add git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0
+```
+
+装完直接 import：
+
+```js
+import { initPixels, trackPageView } from '@oy/pixel-sdk'
+import { bootstrapCheckoutPixels } from '@oy/pixel-sdk/bootstrap'
+```
+
+也可以写进 `package.json`（等价，团队协作更清楚）：
+
+```json
+{
+  "dependencies": {
+    "@oy/pixel-sdk": "git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0"
+  }
+}
+```
+
+要点：
+
+- **必须带 `#tag`**（如 `#v1.0.0`）。不带 tag 时 npm/pnpm 装的是默认分支最新 commit，线上可能被改动打崩；用 `#main` 可以跟最新但同样不锁版本。
+- **版本锁定**：`package-lock.json` / `pnpm-lock.yaml` 会记录具体 commit SHA，CI 上用 `npm ci` / `pnpm install --frozen-lockfile` 即完全可复现。
+- **私有仓库鉴权**：SSH 用部署密钥 / `GIT_SSH_COMMAND`；HTTPS 用 PAT（`https://<token>@github.com/...`）或 CI 的 `actions/checkout` 凭据。
+- **需要宿主环境有 `git`**（CI 镜像里一般都有；`node:alpine` 需要 `apk add git`）。
+- **`files` 字段对 git 依赖生效**：npm 克隆仓库后按 `files` 打包，所以新增顶层目录时记得同步更新 `package.json` 的 `files`，否则装出来会缺文件。
+- 私有包 `private: true` 不影响 git 依赖安装，它只阻止 `npm publish`。
+
+### 方式二：本地联调（开发期）
+
+改 SDK 源码时不想反复 push，用本地路径：
+
+```bash
+pnpm add @oy/pixel-sdk@file:../pixel-sdk
+# 或软链，改源码立即生效
+pnpm add @oy/pixel-sdk@link:../pixel-sdk
+```
+
+**pnpm workspace**（Checkout-v2 用的是这种）—— 在项目根 `pnpm-workspace.yaml` 里加一行：
 
 ```yaml
 packages:
@@ -45,20 +92,7 @@ packages:
   - '../pixel-sdk'
 ```
 
-然后：
-
-```bash
-pnpm add @oy/pixel-sdk --workspace
-```
-
-**非 workspace 项目** —— 直接用相对路径或 `file:` 依赖：
-
-```bash
-pnpm add @oy/pixel-sdk@file:../pixel-sdk
-# 或在 package.json 里写 "dependencies": { "@oy/pixel-sdk": "link:../pixel-sdk" }
-```
-
-**不用包管理器** —— 源码拷进项目（或软链），然后直接 import 相对路径。
+然后 `pnpm add @oy/pixel-sdk --workspace`。
 
 ## 快速接入
 
