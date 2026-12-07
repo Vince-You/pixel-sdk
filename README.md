@@ -38,10 +38,10 @@ pixel-sdk/
 
 ### 方式一：git 依赖（推荐）
 
-仓库地址：`https://github.com/Vince-You/pixel-sdk.git`（私有仓库）。宿主项目里执行：
+仓库地址：`https://github.com/Vince-You/pixel-sdk.git`（**公开仓库**，安装不需要任何凭据）。宿主项目里执行：
 
 ```bash
-# 装指定 tag（HTTPS，本机已存 GitHub 凭据时可直接用）
+# 装指定 tag
 npm install git+https://github.com/Vince-You/pixel-sdk.git#v1.0.0
 # 或 pnpm
 pnpm add git+https://github.com/Vince-You/pixel-sdk.git#v1.0.0
@@ -70,7 +70,7 @@ import { bootstrapCheckoutPixels } from '@oy/pixel-sdk/bootstrap'
 
 - **必须带 `#tag`**（如 `#v1.0.0`）。不带 tag 时 npm/pnpm 装的是默认分支最新 commit，线上可能被改动打崩；用 `#main` 可以跟最新但同样不锁版本。
 - **版本锁定**：`package-lock.json` / `pnpm-lock.yaml` 会记录具体 commit SHA，CI 上用 `npm ci` / `pnpm install --frozen-lockfile` 即完全可复现。
-- **私有仓库鉴权**：SSH 用部署密钥 / `GIT_SSH_COMMAND`；HTTPS 用 PAT（`https://<token>@github.com/...`）或 CI 的 `actions/checkout` 凭据。
+- **无需鉴权**：仓库是公开的，任何机器、任何 CI 直接装。如果将来改回私有，再配 SSH 部署密钥或 PAT（`git config --global url."https://x-access-token:$GH_TOKEN@github.com/".insteadOf "https://github.com/"`，别把 token 写进 `package.json` 或 lock 文件）。
 - **需要宿主环境有 `git`**（CI 镜像里一般都有；`node:alpine` 需要 `apk add git`）。
 - **`files` 字段对 git 依赖生效**：npm 克隆仓库后按 `files` 打包，所以新增顶层目录时记得同步更新 `package.json` 的 `files`，否则装出来会缺文件。
 - 私有包 `private: true` 不影响 git 依赖安装，它只阻止 `npm publish`。
