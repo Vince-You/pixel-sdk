@@ -38,14 +38,16 @@ pixel-sdk/
 
 ### 方式一：git 依赖（推荐）
 
-仓库地址换成你自己的（下面以 `git@github.com:ouyicart/pixel-sdk.git` 为例），宿主项目里执行：
+仓库地址：`https://github.com/Vince-You/pixel-sdk.git`（私有仓库）。宿主项目里执行：
 
 ```bash
-# 装最新 tag
-npm install git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0
+# 装指定 tag（HTTPS，本机已存 GitHub 凭据时可直接用）
+npm install git+https://github.com/Vince-You/pixel-sdk.git#v1.0.0
 # 或 pnpm
-pnpm add git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0
+pnpm add git+https://github.com/Vince-You/pixel-sdk.git#v1.0.0
 ```
+
+装了 SSH 密钥的话，把 `git+https://github.com/Vince-You/...` 换成 `git+ssh://git@github.com/Vince-You/...` 即可，其余不变。
 
 装完直接 import：
 
@@ -59,7 +61,7 @@ import { bootstrapCheckoutPixels } from '@oy/pixel-sdk/bootstrap'
 ```json
 {
   "dependencies": {
-    "@oy/pixel-sdk": "git+ssh://git@github.com/ouyicart/pixel-sdk.git#v1.0.0"
+    "@oy/pixel-sdk": "git+https://github.com/Vince-You/pixel-sdk.git#v1.0.0"
   }
 }
 ```
