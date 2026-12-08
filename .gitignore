@@ -1,5 +1,6 @@
 node_modules
 dist
+server/events.ndjson
 *.log
 .DS_Store
 .env

@@ -1,0 +1,1969 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pixel Studio · @oy/pixel-sdk</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --subtle: #f1f5f9;
+      --hover: #f8fafc;
+      --selected: #eef2ff;
+      --border: #e5e7eb;
+      --border-light: #f1f5f9;
+      --text: #0f172a;
+      --text-2: #475569;
+      --muted: #94a3b8;
+      --accent: #4f46e5;
+      --accent-hover: #4338ca;
+      --accent-soft: #eef2ff;
+      --ok: #10b981;
+      --ok-text: #059669;
+      --ok-bg: #ecfdf5;
+      --warn: #f59e0b;
+      --warn-text: #d97706;
+      --warn-bg: #fffbeb;
+      --err: #ef4444;
+      --err-text: #dc2626;
+      --err-bg: #fef2f2;
+      --code-bg: #0f172a;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+    }
+
+    * { box-sizing: border-box; }
+    html, body { height: 100%; margin: 0; overflow: hidden; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font: 13px/1.45 var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* ---------- 顶部极简导航（52px） ---------- */
+    .topbar {
+      height: 52px;
+      flex-shrink: 0;
+      padding: 0 20px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .logo {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #4f46e5, #2563eb);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .brand-name {
+      font-size: 14.5px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+    }
+    .brand-ver {
+      font-size: 11px;
+      font-family: var(--font-mono);
+      color: var(--muted);
+      margin-left: 2px;
+    }
+
+    .topbar-right {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    /* ---------- 通用按钮 & 状态点 ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 30px;
+      padding: 0 11px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.14s, border-color 0.14s, color 0.14s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: var(--subtle); border-color: #cbd5e1; }
+    .btn:active { transform: translateY(0.5px); }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+      font-weight: 600;
+    }
+    .btn.primary:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+    .btn.ghost { border-color: transparent; background: transparent; color: var(--text-2); }
+    .btn.ghost:hover { background: var(--subtle); color: var(--text); }
+    .btn.sm { height: 26px; padding: 0 9px; font-size: 12px; border-radius: 6px; }
+    .btn.danger { color: var(--err-text); }
+    .btn.danger:hover { background: var(--err-bg); border-color: #fecaca; }
+
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+    .dot.live { background: var(--ok); box-shadow: 0 0 0 3px rgba(16, 185, 129, 0.18); }
+    .dot.warn { background: var(--warn); }
+    .dot.err { background: var(--err); }
+
+    /* ---------- 主工作区：左侧控制栏 + 中间事件列表 + 右侧详情 ---------- */
+    .main {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 296px minmax(0, 1fr);
+    }
+    @media (max-width: 960px) {
+      html, body { overflow: auto; }
+      .main { grid-template-columns: 1fr; }
+    }
+
+    /* ---------- 左侧清爽操作栏 ---------- */
+    .sidebar {
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 14px;
+      gap: 18px;
+    }
+
+    .sec-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 8px;
+      padding: 0 2px;
+    }
+    .sec-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--muted);
+    }
+    .link-btn {
+      border: none;
+      background: none;
+      padding: 0;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--accent);
+      cursor: pointer;
+    }
+    .link-btn:hover { text-decoration: underline; }
+
+    /* 紧凑摘要行（平台 / 订单） */
+    .summary-card {
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .summary-card:hover { border-color: #cbd5e1; background: #f1f5f9; }
+    .summary-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .summary-main {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .summary-sub {
+      font-size: 11.5px;
+      font-family: var(--font-mono);
+      color: var(--text-2);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .mini-dots {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .mini-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 5px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text-2);
+    }
+
+    /* 垂直漏斗按钮列表（最干净、一眼扫完） */
+    .funnel-list {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .funnel-btn {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .funnel-btn:hover {
+      background: var(--bg);
+      border-color: var(--border);
+    }
+    .funnel-btn.primary-step {
+      background: var(--accent-soft);
+      border-color: #c7d2fe;
+    }
+    .funnel-btn.primary-step:hover { background: #e0e7ff; }
+    .funnel-btn.firing {
+      background: var(--ok-bg);
+      border-color: #a7f3d0;
+    }
+    .funnel-left {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+    }
+    .step-idx {
+      width: 20px;
+      height: 20px;
+      border-radius: 6px;
+      background: var(--subtle);
+      color: var(--text-2);
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+      flex-shrink: 0;
+    }
+    .funnel-btn.primary-step .step-idx {
+      background: var(--accent);
+      color: #fff;
+    }
+    .funnel-text {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.25;
+      min-width: 0;
+    }
+    .funnel-text strong { font-size: 13px; font-weight: 600; color: var(--text); }
+    .funnel-text span { font-size: 11px; color: var(--muted); }
+
+    .lock-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      flex-shrink: 0;
+      background: var(--ok);
+    }
+    .lock-dot.locked { background: #cbd5e1; }
+
+    /* 自定义事件简洁触发 */
+    .custom-row {
+      display: flex;
+      gap: 6px;
+    }
+    .input, select, textarea {
+      width: 100%;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 6px 9px;
+      font-size: 12.5px;
+      font-family: var(--font-sans);
+      color: var(--text);
+      background: var(--surface);
+      outline: none;
+      transition: border-color 0.14s, box-shadow 0.14s;
+    }
+    .input.mono, textarea.mono { font-family: var(--font-mono); font-size: 12px; }
+    .input:focus, select:focus, textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.1);
+    }
+
+    .sidebar-footer {
+      margin-top: auto;
+      padding-top: 12px;
+      border-top: 1px solid var(--border-light);
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .footer-links {
+      display: flex;
+      gap: 6px;
+    }
+    .footer-links .btn { flex: 1; }
+
+    /* ---------- 右侧主观测台（DevTools 风格分栏） ---------- */
+    .stage {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      background: var(--surface);
+    }
+
+    .stage-bar {
+      height: 46px;
+      flex-shrink: 0;
+      padding: 0 18px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--surface);
+    }
+    .tabs {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      height: 100%;
+    }
+    .tab {
+      position: relative;
+      height: 100%;
+      border: none;
+      background: none;
+      padding: 0 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text-2);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tab:hover { color: var(--text); }
+    .tab.active { color: var(--accent); }
+    .tab.active::after {
+      content: "";
+      position: absolute;
+      left: 8px;
+      right: 8px;
+      bottom: 0;
+      height: 2px;
+      background: var(--accent);
+      border-radius: 2px 2px 0 0;
+    }
+    .count-chip {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      font-weight: 600;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: var(--subtle);
+      color: var(--text-2);
+    }
+    .tab.active .count-chip {
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .inline-stats {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text-2);
+    }
+    .inline-stats b { font-weight: 700; }
+    .inline-stats .ok b { color: var(--ok-text); }
+    .inline-stats .warn b { color: var(--warn-text); }
+    .inline-stats .err b { color: var(--err-text); }
+
+    /* 过滤条 */
+    .filter-bar {
+      flex-shrink: 0;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--bg);
+    }
+    .filter-bar .search { max-width: 280px; }
+    .filter-bar select { width: auto; min-width: 110px; }
+
+    /* Master-Detail 左右分栏（事件表 + 详情面板） */
+    .split {
+      flex: 1;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 410px;
+    }
+    @media (max-width: 1240px) {
+      .split { grid-template-columns: minmax(0, 1fr) 340px; }
+    }
+    @media (max-width: 960px) {
+      .split { grid-template-columns: 1fr; }
+    }
+
+    .table-wrap {
+      overflow-y: auto;
+      min-height: 0;
+      background: var(--surface);
+    }
+    .log-row {
+      display: grid;
+      grid-template-columns: 68px 116px minmax(0, 1fr) 76px 76px;
+      align-items: center;
+      gap: 10px;
+      padding: 9px 18px;
+      border-bottom: 1px solid var(--border-light);
+      cursor: pointer;
+      transition: background 0.12s;
+      font-size: 12.5px;
+    }
+    .log-row:hover { background: var(--hover); }
+    .log-row.selected { background: var(--selected); }
+    .log-row.head {
+      position: sticky;
+      top: 0;
+      z-index: 2;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      cursor: default;
+      padding: 7px 18px;
+    }
+    .cell-time { font-family: var(--font-mono); font-size: 11.5px; color: var(--muted); }
+    .cell-platform {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cell-event {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .cell-event .arrow { color: var(--muted); margin: 0 3px; }
+    .cell-val {
+      font-family: var(--font-mono);
+      font-size: 11.5px;
+      color: var(--text-2);
+      text-align: right;
+      white-space: nowrap;
+    }
+    .status-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .status-badge.ok { background: var(--ok-bg); color: var(--ok-text); }
+    .status-badge.warn { background: var(--warn-bg); color: var(--warn-text); }
+    .status-badge.err { background: var(--err-bg); color: var(--err-text); }
+
+    /* 右侧详情检验器 */
+    .detail-pane {
+      border-left: 1px solid var(--border);
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px;
+      gap: 14px;
+    }
+    .detail-hd {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .detail-title {
+      font-size: 14px;
+      font-weight: 700;
+      font-family: var(--font-mono);
+      word-break: break-all;
+    }
+    .kv-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      padding: 12px;
+      border-radius: 9px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+    }
+    .kv-item {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+      min-width: 0;
+    }
+    .kv-item span { font-size: 11px; color: var(--muted); }
+    .kv-item b {
+      font-size: 12px;
+      font-family: var(--font-mono);
+      color: var(--text);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    pre.code {
+      margin: 0;
+      padding: 12px 14px;
+      border-radius: 9px;
+      background: var(--code-bg);
+      color: #e2e8f0;
+      font: 11.5px/1.55 var(--font-mono);
+      overflow: auto;
+      flex: 1;
+      min-height: 180px;
+    }
+    .jk { color: #93c5fd; }
+    .js { color: #86efac; }
+    .jn { color: #fcd34d; }
+    .jb { color: #f9a8d4; }
+    .jnull { color: #94a3b8; }
+
+    /* 队列检查器网格 */
+    .inspector-wrap {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      padding: 16px 18px;
+      background: var(--bg);
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(340px, 1fr));
+      gap: 12px;
+      align-content: start;
+    }
+    .insp-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .insp-hd {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    /* ---------- 滑出抽屉（平台配置 / 订单参数） ---------- */
+    .drawer-mask {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(2px);
+      display: flex;
+      justify-content: flex-end;
+    }
+    .drawer {
+      width: 500px;
+      max-width: 94vw;
+      height: 100%;
+      background: var(--surface);
+      box-shadow: -8px 0 30px rgba(15, 23, 42, 0.14);
+      display: flex;
+      flex-direction: column;
+      animation: drawerIn 0.18s ease-out;
+    }
+    @keyframes drawerIn {
+      from { transform: translateX(24px); opacity: 0; }
+      to { transform: translateX(0); opacity: 1; }
+    }
+    .drawer-hd {
+      padding: 16px 20px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .drawer-hd h2 { margin: 0; font-size: 15px; font-weight: 700; }
+    .drawer-bd {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .drawer-ft {
+      padding: 12px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: var(--bg);
+    }
+
+    .provider-row {
+      display: grid;
+      grid-template-columns: 132px minmax(0, 1fr);
+      align-items: center;
+      gap: 10px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border-light);
+      background: var(--bg);
+    }
+    .provider-row.enabled {
+      background: var(--surface);
+      border-color: #c7d2fe;
+    }
+    .provider-toggle {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 600;
+      font-size: 12.5px;
+      cursor: pointer;
+    }
+    .switch {
+      position: relative;
+      width: 28px;
+      height: 16px;
+      flex-shrink: 0;
+    }
+    .switch input { opacity: 0; position: absolute; width: 0; height: 0; }
+    .switch-track {
+      position: absolute;
+      inset: 0;
+      border-radius: 999px;
+      background: #cbd5e1;
+      transition: background 0.16s;
+    }
+    .switch-track::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #fff;
+      transition: transform 0.16s;
+    }
+    .switch input:checked + .switch-track { background: var(--accent); }
+    .switch input:checked + .switch-track::after { transform: translateX(12px); }
+
+    .field-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 10px;
+    }
+    label.field {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--text-2);
+    }
+
+    .skip-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px 12px;
+    }
+    .skip-grid label {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 12px;
+      color: var(--text-2);
+      cursor: pointer;
+    }
+
+    .empty {
+      padding: 64px 20px;
+      text-align: center;
+      color: var(--muted);
+    }
+    .empty strong { display: block; color: var(--text-2); font-size: 13.5px; margin-bottom: 4px; }
+
+    /* Toast */
+    .toasts {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      z-index: 80;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      pointer-events: none;
+    }
+    .toast {
+      padding: 9px 14px;
+      border-radius: 8px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12.5px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.2);
+      animation: fadeUp 0.18s ease-out;
+    }
+    @keyframes fadeUp {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <!-- 顶部极简栏 -->
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo" aria-hidden="true">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+        </svg>
+      </div>
+      <span class="brand-name">Pixel Studio</span>
+      <span class="brand-ver" id="sdk-version">v2.0.0</span>
+    </div>
+
+    <div class="topbar-right">
+      <button class="btn sm ghost" id="btn-consent-cycle" title="点击切换 Consent (granted → pending → denied)">
+        <span class="dot live" id="consent-dot"></span>
+        <span id="consent-label">Consent: granted</span>
+      </button>
+      <button class="btn sm" id="btn-open-platforms">配置平台</button>
+      <button class="btn sm" id="btn-open-params">订单参数</button>
+      <button class="btn sm primary" id="btn-run-funnel">▶ 一键跑全漏斗</button>
+    </div>
+  </header>
+
+  <!-- 主工作台 -->
+  <div class="main">
+    <!-- 左侧精简操作台 -->
+    <aside class="sidebar">
+      <!-- 1. 已启用平台（点击打开配置抽屉） -->
+      <div>
+        <div class="sec-hd">
+          <span class="sec-title">已启用平台</span>
+          <button class="link-btn" id="link-edit-platforms">配置 ›</button>
+        </div>
+        <div class="summary-card" id="card-platforms">
+          <div class="mini-dots" id="sidebar-platform-tags"></div>
+        </div>
+      </div>
+
+      <!-- 2. 当前测试订单（点击打开参数抽屉） -->
+      <div>
+        <div class="sec-hd">
+          <span class="sec-title">当前测试订单</span>
+          <div style="display:flex;gap:10px;">
+            <button class="link-btn" id="btn-new-ids">换单号</button>
+            <button class="link-btn" id="link-edit-params">编辑 ›</button>
+          </div>
+        </div>
+        <div class="summary-card" id="card-order">
+          <div class="summary-row">
+            <span class="summary-main" id="sum-order">ORD-000000</span>
+            <span class="summary-main" style="color:var(--accent);" id="sum-amount">$59.80 USD</span>
+          </div>
+          <div class="summary-sub">
+            <span id="sum-checkout">chk_000000</span>
+            <span>·</span>
+            <span id="sum-pay">paypal</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 3. 转化漏斗事件（核心高频操作） -->
+      <div>
+        <div class="sec-hd">
+          <span class="sec-title">点击触发事件</span>
+          <button class="link-btn" id="btn-reset-dedupe">清空去重锁</button>
+        </div>
+        <div class="funnel-list">
+          <button class="funnel-btn" id="ev-pv">
+            <div class="funnel-left">
+              <span class="step-idx">1</span>
+              <div class="funnel-text"><strong>PageView</strong><span>页面浏览</span></div>
+            </div>
+            <span class="lock-dot" data-lock="pageView" title="去重锁状态"></span>
+          </button>
+
+          <button class="funnel-btn" id="ev-vc">
+            <div class="funnel-left">
+              <span class="step-idx">2</span>
+              <div class="funnel-text"><strong>ViewContent</strong><span>查看商品</span></div>
+            </div>
+            <span class="lock-dot" data-lock="viewContent" title="去重锁状态"></span>
+          </button>
+
+          <button class="funnel-btn" id="ev-ic">
+            <div class="funnel-left">
+              <span class="step-idx">3</span>
+              <div class="funnel-text"><strong>InitiateCheckout</strong><span>发起结账</span></div>
+            </div>
+            <span class="lock-dot" data-lock="initiateCheckout" title="去重锁状态"></span>
+          </button>
+
+          <button class="funnel-btn" id="ev-api">
+            <div class="funnel-left">
+              <span class="step-idx">4</span>
+              <div class="funnel-text"><strong>AddPaymentInfo</strong><span>填写支付信息</span></div>
+            </div>
+            <span class="lock-dot" data-lock="addPaymentInfo" title="去重锁状态"></span>
+          </button>
+
+          <button class="funnel-btn" id="ev-pao">
+            <div class="funnel-left">
+              <span class="step-idx">5</span>
+              <div class="funnel-text"><strong>PlaceAnOrder</strong><span>点击支付按钮</span></div>
+            </div>
+            <span class="lock-dot" data-lock="placeAnOrder" title="去重锁状态"></span>
+          </button>
+
+          <button class="funnel-btn primary-step" id="ev-buy">
+            <div class="funnel-left">
+              <span class="step-idx">6</span>
+              <div class="funnel-text"><strong>Purchase</strong><span>支付成功转化</span></div>
+            </div>
+            <span class="lock-dot" data-lock="purchase" title="去重锁状态"></span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 4. 自定义事件（一行极简） -->
+      <div>
+        <div class="sec-hd">
+          <span class="sec-title">自定义事件</span>
+          <button class="link-btn" id="link-edit-custom">编辑 JSON ›</button>
+        </div>
+        <div class="custom-row">
+          <input type="text" class="input mono" id="custom-ev-name" value="add_to_cart" placeholder="事件名" />
+          <button class="btn" id="ev-custom">发送</button>
+        </div>
+      </div>
+
+      <!-- 底部业务封装快捷入口 -->
+      <div class="sidebar-footer">
+        <div class="footer-links">
+          <button class="btn sm" id="ev-bootstrap" title="执行 bootstrapCheckoutPixels()">Bootstrap</button>
+          <button class="btn sm" id="ev-report-order" title="执行 reportOrderPurchasePixels()">Order Purchase</button>
+        </div>
+        <button class="btn sm ghost" id="btn-copy-session" style="justify-content:space-between;font-family:var(--font-mono);font-size:11px;color:var(--muted);">
+          <span id="session-preview">ses_...</span>
+          <span>复制</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- 右侧纯净观测区 -->
+    <section class="stage">
+      <!-- 顶部视图 Tab + 精简统计 -->
+      <div class="stage-bar">
+        <div class="tabs">
+          <button class="tab active" data-view-tab="server">
+            实时上报日志 <span class="count-chip" id="cnt-server">0</span>
+          </button>
+          <button class="tab" data-view-tab="dispatch">
+            标准分发流 <span class="count-chip" id="cnt-dispatch">0</span>
+          </button>
+          <button class="tab" data-view-tab="inspector">
+            第三方全局队列 <span class="count-chip" id="cnt-inspector">0</span>
+          </button>
+        </div>
+
+        <div class="inline-stats">
+          <span class="ok">成功 <b id="st-ok">0</b></span>
+          <span class="warn">缺失 <b id="st-warn">0</b></span>
+          <span class="err">失败 <b id="st-err">0</b></span>
+        </div>
+      </div>
+
+      <!-- 视图 1：服务端实时日志（左表格 + 右详情） -->
+      <div id="view-panel-server" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="filter-bar">
+          <input type="text" class="input search" id="filter-search" placeholder="筛选事件、eventId、orderId…" />
+          <select id="filter-platform"><option value="all">全部平台</option></select>
+          <select id="filter-status">
+            <option value="all">全部状态</option>
+            <option value="success">success</option>
+            <option value="sdk_missing">sdk_missing</option>
+            <option value="failed">failed</option>
+          </select>
+          <div style="margin-left:auto;display:flex;gap:6px;">
+            <button class="btn sm ghost" id="btn-flush">Flush</button>
+            <button class="btn sm ghost danger" id="btn-clear-server-logs">清空日志</button>
+          </div>
+        </div>
+
+        <div class="split">
+          <div class="table-wrap" id="server-log-table"></div>
+          <div class="detail-pane" id="server-log-detail">
+            <div class="empty">
+              <strong>点击左侧任意日志查看详情</strong>
+              将展示完整字段与语法高亮 JSON 载荷
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 2：标准分发流 -->
+      <div id="view-panel-dispatch" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="filter-bar">
+          <span style="color:var(--text-2);font-size:12px;">通过内置 <code>mock-observer</code> 捕获每次 <code>dispatcher</code> 下发的标准化事件</span>
+          <button class="btn sm ghost" id="btn-clear-dispatch" style="margin-left:auto;">清空</button>
+        </div>
+        <div class="split">
+          <div class="table-wrap" id="dispatch-table"></div>
+          <div class="detail-pane" id="dispatch-detail">
+            <div class="empty"><strong>选择一条记录查看标准载荷</strong></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 视图 3：第三方全局队列检查器 -->
+      <div id="view-panel-inspector" class="hidden" style="display:flex;flex-direction:column;flex:1;min-height:0;">
+        <div class="filter-bar">
+          <label style="display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--text-2);cursor:pointer;">
+            <input type="checkbox" id="inspector-only-loaded" checked /> 仅显示已加载平台
+          </label>
+          <button class="btn sm" id="btn-refresh-inspector" style="margin-left:auto;">刷新快照</button>
+        </div>
+        <div class="inspector-wrap" id="inspector-grid"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- 抽屉 1：平台配置与隐私 -->
+  <div class="drawer-mask hidden" id="drawer-platforms">
+    <div class="drawer">
+      <div class="drawer-hd">
+        <h2>广告平台与隐私配置</h2>
+        <button class="btn sm ghost" data-close-drawer>✕</button>
+      </div>
+      <div class="drawer-bd">
+        <div style="display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:8px;">
+          <div style="display:flex;gap:6px;">
+            <button class="btn sm primary" data-cfg-tab="form">12 平台开关</button>
+            <button class="btn sm ghost" data-cfg-tab="json">shop.intergrations JSON</button>
+          </div>
+          <div style="display:flex;gap:4px;">
+            <button class="btn sm ghost" id="btn-fill-sample">全选示例</button>
+            <button class="btn sm ghost" id="btn-clear-ids">恢复默认</button>
+          </div>
+        </div>
+
+        <div id="cfg-panel-form" style="display:flex;flex-direction:column;gap:6px;"></div>
+
+        <div id="cfg-panel-json" class="hidden">
+          <textarea class="mono" id="integrations-json" style="min-height:280px;" spellcheck="false"></textarea>
+        </div>
+
+        <div class="field-grid" style="padding-top:10px;border-top:1px solid var(--border);">
+          <label class="field">
+            初始 Consent
+            <select id="cfg-consent">
+              <option value="granted" selected>granted（允许加载）</option>
+              <option value="pending">pending（待同意缓存）</option>
+              <option value="denied">denied（拒绝）</option>
+            </select>
+          </label>
+          <label class="field">
+            Shop ID
+            <input type="text" class="input mono" id="cfg-shop-id" value="shop_demo_001" />
+          </label>
+        </div>
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer;">
+          <input type="checkbox" id="cfg-enable-log" checked /> 启用本地 pixels/log 日志上报
+        </label>
+      </div>
+      <div class="drawer-ft">
+        <button class="btn" id="btn-init">仅热初始化</button>
+        <button class="btn primary" id="btn-save-reload">保存并刷新生效</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 抽屉 2：订单与自定义事件参数 -->
+  <div class="drawer-mask hidden" id="drawer-params">
+    <div class="drawer">
+      <div class="drawer-hd">
+        <h2>测试订单与商品参数</h2>
+        <button class="btn sm ghost" data-close-drawer>✕</button>
+      </div>
+      <div class="drawer-bd">
+        <div>
+          <div class="sec-title" style="margin-bottom:6px;">一键场景预设</div>
+          <div style="display:flex;flex-wrap:wrap;gap:6px;">
+            <button class="btn sm" data-preset="standard">常规单 ($59.80)</button>
+            <button class="btn sm" data-preset="vip">高客单 ($299.00)</button>
+            <button class="btn sm" data-preset="eur">欧洲单 (€89.50)</button>
+          </div>
+        </div>
+
+        <div class="field-grid">
+          <label class="field">Checkout ID<input type="text" class="input mono" id="p-checkout-id" /></label>
+          <label class="field">Order ID (order_id)<input type="text" class="input mono" id="p-order-id" /></label>
+          <label class="field">金额 (value)<input type="number" step="0.01" class="input mono" id="p-value" value="59.80" /></label>
+          <label class="field">币种 (currency)<input type="text" class="input mono" id="p-currency" value="USD" /></label>
+          <label class="field">商品 ID<input type="text" class="input mono" id="p-product-id" value="gid://shopify/Product/10086" /></label>
+          <label class="field">商品名称<input type="text" class="input" id="p-product-name" value="Classic Blue Shirt" /></label>
+          <label class="field">Email<input type="text" class="input mono" id="p-email" value="buyer@example.com" /></label>
+          <label class="field">
+            Phone / 国家码
+            <div style="display:grid;grid-template-columns:1fr 54px;gap:6px;">
+              <input type="text" class="input mono" id="p-phone" value="555-010-9999" />
+              <input type="text" class="input mono" id="p-country" value="US" />
+            </div>
+          </label>
+          <label class="field">
+            支付方式
+            <select id="p-payment-type">
+              <option value="paypal">paypal</option>
+              <option value="adyen">adyen (credit_card)</option>
+              <option value="applePay">applePay</option>
+              <option value="googlePay">googlePay</option>
+              <option value="klarna">klarna</option>
+            </select>
+          </label>
+          <label class="field">
+            运费 / 税费
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+              <input type="number" step="0.01" class="input mono" id="p-shipping" value="5.00" />
+              <input type="number" step="0.01" class="input mono" id="p-tax" value="0" />
+            </div>
+          </label>
+        </div>
+
+        <div style="padding-top:10px;border-top:1px solid var(--border);">
+          <div class="sec-title" style="margin-bottom:6px;">Purchase 跳过平台（模拟后端已回传 skipPlatforms）</div>
+          <div class="skip-grid" id="skip-platforms"></div>
+        </div>
+
+        <div style="padding-top:10px;border-top:1px solid var(--border);">
+          <label class="field">
+            自定义事件 JSON 参数
+            <textarea class="mono" id="custom-ev-props" style="min-height:105px;" spellcheck="false">{"order_id":"ORD-10086","value":19.9,"currency":"USD","items":[{"id":"10086","name":"Classic Blue Shirt","price":19.9,"quantity":1}]}</textarea>
+          </label>
+        </div>
+      </div>
+      <div class="drawer-ft">
+        <button class="btn" id="btn-drawer-new-ids">生成新单号</button>
+        <button class="btn primary" data-close-drawer>完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toasts" id="toast-stack"></div>
+
+  <script type="module">
+    import Pixel, {
+      VERSION,
+      initPixels,
+      track,
+      consent,
+      getConsent,
+      defineProvider,
+      flushPixelLogs,
+      getRegisteredProviders,
+      hasPixelFired,
+      pixelDedupeScopeId,
+      resetDispatcher,
+      resetPageViewTracked,
+      resetPixelDedupeMemory,
+      trackInitiateCheckout,
+      trackViewContent,
+      trackAddPaymentInfo,
+      trackPlaceAnOrder,
+      trackPurchase,
+      bootstrapCheckoutPixels,
+      reportOrderPurchasePixels,
+    } from '/dist/index.js'
+
+    const $ = (id) => document.getElementById(id)
+    const STORAGE_CFG_KEY = '__pixel_sdk_demo_cfg_v1'
+
+    const PLATFORM_META = [
+      { key: 'tiktok',    label: 'TikTok',    color: '#0f172a', placeholder: 'TikTok Pixel ID',          sample: 'D8CP4ARC77U8POE01HQG',                defaultChecked: true,  defaultValue: 'D8CP4ARC77U8POE01HQG' },
+      { key: 'axon',      label: 'AppLovin',  color: '#0ea5e9', placeholder: 'AppLovin Event Key',       sample: '8012a206-7a2a-4f7b-9f8d-4ac0441dd076', defaultChecked: true,  defaultValue: '8012a206-7a2a-4f7b-9f8d-4ac0441dd076' },
+      { key: 'facebook',  label: 'Facebook',  color: '#1877f2', placeholder: 'Meta Pixel ID（逗号分隔）', sample: '111222333,444555666',                 defaultChecked: false },
+      { key: 'google',    label: 'Google',    color: '#ea4335', placeholder: 'G-XXXX,AW-999/label',      sample: 'G-DEMO123,AW-999/buy',                defaultChecked: false },
+      { key: 'newsbreak', label: 'NewsBreak', color: '#e11d48', placeholder: 'ID-1234567890',            sample: 'ID-DEMO999',                          defaultChecked: false },
+      { key: 'pinterest', label: 'Pinterest', color: '#bd081c', placeholder: 'Account / Tag ID',         sample: '2612345678901',                       defaultChecked: false },
+      { key: 'snapchat',  label: 'Snapchat',  color: '#eab308', placeholder: 'Snapchat Pixel ID',        sample: 'snap-demo-001',                       defaultChecked: false },
+      { key: 'bigo',      label: 'Bigo',      color: '#14b8a6', placeholder: 'Bigo Pixel ID',            sample: 'BIGO_DEMO_1',                         defaultChecked: false },
+      { key: 'smartnews', label: 'SmartNews', color: '#2563eb', placeholder: 'SmartNews Tag ID',         sample: 'SN_DEMO_1',                           defaultChecked: false },
+      { key: 'mediago',   label: 'MediaGo',   color: '#f97316', placeholder: 'adId:accountName',         sample: 'MG_1001:demo_acct',                   defaultChecked: false },
+      { key: 'roai',      label: 'ROAI',      color: '#8b5cf6', placeholder: 'Measurement ID',           sample: 'ROAI_DEMO_1',                         defaultChecked: false },
+      { key: 'mintegral', label: 'Mintegral', color: '#10b981', placeholder: '无需 ID',                  sample: 'enabled',                             defaultChecked: false, noInput: true },
+    ]
+    const COLOR_MAP = Object.fromEntries([['mock-observer', '#6366f1'], ...PLATFORM_META.map((m) => [m.key, m.color])])
+
+    const SAMPLE_INTEGRATIONS = {
+      tikTok: { tikTokPixels: ['D8CP4ARC77U8POE01HQG'] },
+      appLovin: { applovinPixelEventKey: '8012a206-7a2a-4f7b-9f8d-4ac0441dd076', postbackValuePercentage: 100 },
+      facebook: { facebookPixels: ['111222333'] },
+      googleAds: { googleAdsGId: 'G-DEMO123', googleAdsSendTo: 'AW-999/buy' },
+      pinterestPixel: { pinterestPixelInput: [{ pinterestPixelAccountId: '2612345678901' }] },
+      snapchatPixel: { snapchatPixelId: 'snap-demo-001' },
+      smartNewsPixel: { smartNewsPixelPixelTagId: 'SN_DEMO_1' },
+      mediaGoPixel: { mediaGoPixelAdId: 'MG_1001', mediaGoPixelAccountName: 'demo_acct' },
+      mintegralPixel: { isEnableMintegralPixel: true },
+    }
+
+    const PRESETS = {
+      standard: { value: 59.8, currency: 'USD', productId: 'gid://shopify/Product/10086', productName: 'Classic Blue Shirt', paymentType: 'paypal', shipping: 5, tax: 0, country: 'US' },
+      vip:      { value: 299.0, currency: 'USD', productId: 'gid://shopify/Product/88001', productName: 'Pro Bundle Set x3', paymentType: 'adyen', shipping: 0, tax: 18.5, country: 'US' },
+      eur:      { value: 89.5, currency: 'EUR', productId: 'gid://shopify/Product/66002', productName: 'Merino Wool Coat', paymentType: 'applePay', shipping: 8.5, tax: 12, country: 'DE' },
+    }
+
+    let currentConfigTab = 'form'
+    let serverLogs = []
+    let selectedLogSeq = null
+    let dispatchLogs = []
+    let selectedDispatchIdx = null
+    let funnelRunning = false
+
+    const query = new URLSearchParams(location.search)
+    $('sdk-version').textContent = `v${VERSION}`
+    $('integrations-json').value = JSON.stringify(SAMPLE_INTEGRATIONS, null, 2)
+    if (query.get('consent')) $('cfg-consent').value = query.get('consent')
+
+    /* ---------- 工具 ---------- */
+    function toast(msg) {
+      const el = document.createElement('div')
+      el.className = 'toast'
+      el.textContent = msg
+      $('toast-stack').appendChild(el)
+      setTimeout(() => {
+        el.style.opacity = '0'
+        el.style.transition = 'opacity 0.18s'
+        setTimeout(() => el.remove(), 200)
+      }, 2100)
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    }
+
+    function highlightJson(obj) {
+      return escapeHtml(JSON.stringify(obj, null, 2)).replace(
+        /("(\\u[a-zA-Z0-9]{4}|\\[^u]|[^\\"])*"(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d*)?(?:[eE][+\-]?\d+)?)/g,
+        (m) => {
+          if (/^"/.test(m)) return /:$/.test(m) ? `<span class="jk">${m}</span>` : `<span class="js">${m}</span>`
+          if (/true|false/.test(m)) return `<span class="jb">${m}</span>`
+          if (/null/.test(m)) return `<span class="jnull">${m}</span>`
+          return `<span class="jn">${m}</span>`
+        },
+      )
+    }
+
+    async function copyText(text, label = '已复制') {
+      try {
+        await navigator.clipboard.writeText(String(text))
+        toast(label)
+      } catch {
+        toast('复制失败')
+      }
+    }
+
+    function flash(id) {
+      const el = $(id)
+      if (!el) return
+      el.classList.add('firing')
+      setTimeout(() => el.classList.remove('firing'), 380)
+    }
+
+    /* ---------- 抽屉控制 ---------- */
+    function openDrawer(id) { $(id).classList.remove('hidden') }
+    function closeDrawers() {
+      $('drawer-platforms').classList.add('hidden')
+      $('drawer-params').classList.add('hidden')
+    }
+    document.querySelectorAll('[data-close-drawer]').forEach((b) => (b.onclick = closeDrawers))
+    ;['drawer-platforms', 'drawer-params'].forEach((id) => {
+      $(id).addEventListener('click', (e) => { if (e.target === $(id)) closeDrawers() })
+    })
+    window.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeDrawers() })
+
+    $('btn-open-platforms').onclick = $('link-edit-platforms').onclick = $('card-platforms').onclick = () => openDrawer('drawer-platforms')
+    $('btn-open-params').onclick = $('link-edit-params').onclick = $('card-order').onclick = $('link-edit-custom').onclick = () => openDrawer('drawer-params')
+
+    /* ---------- 持久化 ---------- */
+    function loadSavedCfg() {
+      try { return JSON.parse(localStorage.getItem(STORAGE_CFG_KEY) || '{}') } catch { return {} }
+    }
+    function saveCurrentCfg() {
+      const platforms = {}
+      PLATFORM_META.forEach((m) => {
+        platforms[m.key] = {
+          checked: Boolean($(`chk-${m.key}`)?.checked),
+          value: m.noInput ? '' : ($(`val-${m.key}`)?.value || '').trim(),
+        }
+      })
+      try {
+        localStorage.setItem(STORAGE_CFG_KEY, JSON.stringify({
+          tab: currentConfigTab,
+          consent: $('cfg-consent').value,
+          shopId: $('cfg-shop-id').value,
+          enableLog: $('cfg-enable-log').checked,
+          integrationsJson: $('integrations-json').value,
+          platforms,
+        }))
+      } catch {}
+    }
+
+    /* ---------- 渲染抽屉里的平台表单 ---------- */
+    function renderPlatformForm() {
+      const container = $('cfg-panel-form')
+      const filterSelect = $('filter-platform')
+      const skipWrap = $('skip-platforms')
+      const saved = loadSavedCfg()
+
+      if (saved.consent && !query.get('consent')) $('cfg-consent').value = saved.consent
+      if (saved.shopId) $('cfg-shop-id').value = saved.shopId
+      if (typeof saved.enableLog === 'boolean') $('cfg-enable-log').checked = saved.enableLog
+      if (saved.integrationsJson) $('integrations-json').value = saved.integrationsJson
+
+      filterSelect.innerHTML = '<option value="all">全部平台</option><option value="mock-observer">mock-observer</option>'
+
+      PLATFORM_META.forEach((m) => {
+        const qVal = query.get(m.key)
+        const sItem = saved.platforms?.[m.key]
+        const checked = qVal != null ? true : (sItem ? Boolean(sItem.checked) : m.defaultChecked)
+        const value = qVal ?? (sItem ? (sItem.value ?? '') : (m.defaultValue ?? ''))
+
+        const row = document.createElement('div')
+        row.className = `provider-row ${checked ? 'enabled' : ''}`
+        row.id = `row-${m.key}`
+        row.innerHTML = `
+          <label class="provider-toggle">
+            <span class="switch">
+              <input type="checkbox" id="chk-${m.key}" ${checked ? 'checked' : ''} />
+              <span class="switch-track"></span>
+            </span>
+            <span class="dot" style="background:${m.color};"></span>
+            <span>${m.label}</span>
+          </label>
+          ${
+            m.noInput
+              ? '<span style="font-size:12px;color:var(--muted);">无需 ID（setupType: 1）</span>'
+              : `<input type="text" class="input mono" id="val-${m.key}" value="${escapeHtml(value)}" placeholder="${m.placeholder}" />`
+          }
+        `
+        container.appendChild(row)
+
+        const chk = $(`chk-${m.key}`)
+        chk.onchange = () => {
+          row.classList.toggle('enabled', chk.checked)
+          if (chk.checked && !m.noInput && !$(`val-${m.key}`).value.trim()) {
+            $(`val-${m.key}`).value = m.sample
+          }
+        }
+        if (!m.noInput) {
+          $(`val-${m.key}`).oninput = () => {
+            if ($(`val-${m.key}`).value.trim() && !chk.checked) {
+              chk.checked = true
+              row.classList.add('enabled')
+            }
+          }
+        }
+
+        const opt = document.createElement('option')
+        opt.value = m.key
+        opt.textContent = m.label
+        filterSelect.appendChild(opt)
+
+        const lbl = document.createElement('label')
+        lbl.innerHTML = `<input type="checkbox" class="skip-chk" value="${m.key}" /> ${m.label}`
+        skipWrap.appendChild(lbl)
+      })
+    }
+
+    function readFormParams() {
+      const value = Number($('p-value').value || 0)
+      const currency = $('p-currency').value.trim() || 'USD'
+      const productId = $('p-product-id').value.trim()
+      const productName = $('p-product-name').value.trim() || 'Product'
+      const email = $('p-email').value.trim()
+      const phone = $('p-phone').value.trim()
+      const countryCode = $('p-country').value.trim() || 'US'
+      const paymentType = $('p-payment-type').value
+      const shipping = Number($('p-shipping').value || 0)
+      const tax = Number($('p-tax').value || 0)
+      const checkoutId = $('p-checkout-id').value.trim()
+      const orderId = $('p-order-id').value.trim()
+      const items = [{ product: { id: productId, title: productName, vendor: 'DemoBrand' }, price: { amount: value }, quantity: 1 }]
+      return { value, currency, productId, productName, email, phone, countryCode, paymentType, shipping, tax, checkoutId, orderId, items }
+    }
+
+    function updateOrderSummary() {
+      const p = readFormParams()
+      $('sum-order').textContent = p.orderId || '-'
+      $('sum-checkout').textContent = p.checkoutId || '-'
+      $('sum-amount').textContent = `${p.value.toFixed(2)} ${p.currency}`
+      $('sum-pay').textContent = p.paymentType
+      refreshLocks()
+    }
+
+    function refreshTestIds(silent = false) {
+      const suffix = Math.floor(100000 + Math.random() * 900000)
+      $('p-checkout-id').value = `chk_${suffix}`
+      $('p-order-id').value = `ORD-${suffix}`
+      updateOrderSummary()
+      if (!silent) toast(`已换新单号 ORD-${suffix}`)
+    }
+
+    function getSkipPlatforms() {
+      return Array.from(document.querySelectorAll('.skip-chk:checked')).map((el) => el.value)
+    }
+
+    /* ---------- SDK 初始化 ---------- */
+    function createObserverProvider() {
+      return defineProvider({
+        name: 'mock-observer',
+        pixelIdForLog: 'LOCAL-MOCK',
+        init() { pushDispatchLog('init', { message: 'SDK 初始化完成' }) },
+        pageview(evt) { pushDispatchLog('pageview', evt); return { status: 'success', platformEvent: 'PageView' } },
+        track(evt) { pushDispatchLog('track', evt); return { status: 'success', platformEvent: evt.name } },
+        grant() { pushDispatchLog('consent', { state: 'granted' }) },
+        revoke() { pushDispatchLog('consent', { state: 'denied' }) },
+      })
+    }
+
+    function buildProvidersFromForm() {
+      const list = [createObserverProvider()]
+      const csv = (id) => (($(id)?.value || '').split(',').map((s) => s.trim()).filter(Boolean))
+
+      if ($('chk-tiktok').checked) { const ids = csv('val-tiktok'); if (ids.length) list.push(Pixel.tiktok({ pixelId: ids, forwardCustom: true })) }
+      if ($('chk-axon').checked) { const key = $('val-axon').value.trim(); if (key) list.push(Pixel.axon({ eventKey: key })) }
+      if ($('chk-facebook').checked) { const ids = csv('val-facebook'); if (ids.length) list.push(Pixel.facebook({ pixelId: ids, forwardCustom: true })) }
+      if ($('chk-google').checked) {
+        const tokens = csv('val-google')
+        const measurementIds = tokens.filter((t) => /^G-/i.test(t))
+        const conversionSendToList = tokens.filter((t) => /^AW-\d+\//i.test(t))
+        const adsIds = tokens.filter((t) => /^AW-\d+$/i.test(t))
+        if (measurementIds.length || adsIds.length || conversionSendToList.length) {
+          list.push(Pixel.google({ measurementIds, adsIds, conversionSendToList }))
+        }
+      }
+      if ($('chk-newsbreak').checked) { const ids = csv('val-newsbreak'); if (ids.length) list.push(Pixel.newsbreak({ pixelId: ids, pixelV2TimeoutMs: 1200 })) }
+      if ($('chk-pinterest').checked) { const id = $('val-pinterest').value.trim(); if (id) list.push(Pixel.pinterest({ accountId: id })) }
+      if ($('chk-snapchat').checked) { const id = $('val-snapchat').value.trim(); if (id) list.push(Pixel.snapchat({ pixelId: id })) }
+      if ($('chk-bigo').checked) { const ids = csv('val-bigo'); if (ids.length) list.push(Pixel.bigo({ pixelId: ids })) }
+      if ($('chk-smartnews').checked) { const ids = csv('val-smartnews'); if (ids.length) list.push(Pixel.smartnews({ pixelTagId: ids })) }
+      if ($('chk-mediago').checked) {
+        const pairs = csv('val-mediago').map((x) => x.split(':'))
+        const adIds = pairs.map((p) => p[0]).filter(Boolean)
+        const accountNames = pairs.map((p) => p[1] || '')
+        if (adIds.length) list.push(Pixel.mediago({ adIds, accountNames }))
+      }
+      if ($('chk-roai').checked) { const ids = csv('val-roai'); if (ids.length) list.push(Pixel.roai({ pixelId: ids })) }
+      if ($('chk-mintegral').checked) { list.push(Pixel.mintegral({ enabled: true })) }
+      return list.filter(Boolean)
+    }
+
+    async function doInitSdk(silent = false) {
+      resetDispatcher()
+      resetPageViewTracked()
+
+      const consentMode = $('cfg-consent').value
+      const shopId = $('cfg-shop-id').value.trim()
+      const enableLog = $('cfg-enable-log').checked
+
+      const sdkOptions = {
+        statsApiBase: location.origin,
+        app: 'pixel-studio',
+        env: 'dev',
+        enableLog,
+        shopId,
+        debug: true,
+        purchaseSettleMs: 0,
+      }
+
+      const contextProvider = () => {
+        const p = readFormParams()
+        let integrations = SAMPLE_INTEGRATIONS
+        if (currentConfigTab === 'json') {
+          try { integrations = JSON.parse($('integrations-json').value) } catch {}
+        }
+        return {
+          checkoutId: p.checkoutId,
+          orderId: p.orderId,
+          contact: { email: p.email, phone: p.phone },
+          delivery: { country: p.countryCode },
+          costs: {
+            total: p.value,
+            subtotal: Math.max(0, p.value - p.shipping - p.tax),
+            shipping: p.shipping,
+            tax: p.tax,
+            currencyCode: p.currency,
+          },
+          cartItems: p.items,
+          paymentMethod: p.paymentType,
+          integrations,
+        }
+      }
+
+      if (currentConfigTab === 'json') {
+        await initPixels({
+          integrations: $('integrations-json').value.trim(),
+          providers: [createObserverProvider()],
+          consent: consentMode,
+          lazy: false,
+          force: true,
+          shopId,
+          sdk: sdkOptions,
+          contextProvider,
+        })
+      } else {
+        await initPixels({
+          providers: buildProvidersFromForm(),
+          consent: consentMode,
+          lazy: false,
+          force: true,
+          shopId,
+          sdk: sdkOptions,
+          contextProvider,
+        })
+      }
+
+      updateStatusUI()
+      renderInspector()
+      if (!silent) toast(`已初始化 ${getRegisteredProviders().length} 个平台`)
+    }
+
+    function updateStatusUI() {
+      const c = getConsent()
+      $('consent-label').textContent = `Consent: ${c}`
+      $('consent-dot').className = `dot ${c === 'granted' ? 'live' : c === 'pending' ? 'warn' : 'err'}`
+
+      const sid = pixelDedupeScopeId()
+      $('session-preview').textContent = sid.slice(0, 18) + '…'
+      $('btn-copy-session').dataset.full = sid
+
+      const active = getRegisteredProviders().filter((p) => p.name !== 'mock-observer')
+      $('sidebar-platform-tags').innerHTML = active.length
+        ? active
+            .map((p) => {
+              const color = COLOR_MAP[p.name] || '#64748b'
+              const label = PLATFORM_META.find((m) => m.key === p.name)?.label || p.name
+              return `<span class="mini-tag"><span class="dot" style="background:${color};"></span>${escapeHtml(label)}</span>`
+            })
+            .join('')
+        : '<span style="font-size:12px;color:var(--muted);">仅本地 Mock（点击开启真实平台）</span>'
+
+      refreshLocks()
+    }
+
+    function refreshLocks() {
+      const checkoutId = $('p-checkout-id').value.trim()
+      document.querySelectorAll('[data-lock]').forEach((el) => {
+        const ev = el.getAttribute('data-lock')
+        const fired = hasPixelFired(ev, ev === 'purchase' ? checkoutId : undefined)
+        el.className = `lock-dot ${fired ? 'locked' : ''}`
+        el.title = fired ? '已触发（L1 去重已锁定）' : '未锁定，可触发'
+      })
+    }
+
+    /* ---------- 服务端日志表 + 详情面板 ---------- */
+    function statusBadge(s) {
+      const cls = s === 'success' ? 'ok' : s === 'sdk_missing' ? 'warn' : 'err'
+      return `<span class="status-badge ${cls}">${escapeHtml(s)}</span>`
+    }
+
+    function renderServerLogs() {
+      $('cnt-server').textContent = String(serverLogs.length)
+      $('st-ok').textContent = String(serverLogs.filter((l) => l.status === 'success').length)
+      $('st-warn').textContent = String(serverLogs.filter((l) => l.status === 'sdk_missing').length)
+      $('st-err').textContent = String(serverLogs.filter((l) => l.status === 'failed').length)
+
+      const pf = $('filter-platform').value
+      const sf = $('filter-status').value
+      const kw = $('filter-search').value.trim().toLowerCase()
+
+      const rows = serverLogs
+        .filter((l) => {
+          if (pf !== 'all' && l.platform !== pf) return false
+          if (sf !== 'all' && l.status !== sf) return false
+          if (kw) {
+            const hay = `${l.platform} ${l.funnelEvent} ${l.platformEvent || ''} ${l.pixelId || ''} ${l.eventId || ''} ${l.orderId || ''}`.toLowerCase()
+            if (!hay.includes(kw)) return false
+          }
+          return true
+        })
+        .slice()
+        .reverse()
+
+      const table = $('server-log-table')
+      if (!rows.length) {
+        table.innerHTML = '<div class="empty"><strong>暂无日志</strong>点击左侧任意漏斗事件或「▶ 一键跑全漏斗」开始测试。</div>'
+        renderLogDetail(null)
+        return
+      }
+
+      if (selectedLogSeq == null || !rows.some((r) => r._seq === selectedLogSeq)) {
+        selectedLogSeq = rows[0]._seq
+      }
+
+      table.innerHTML =
+        `<div class="log-row head"><span>时间</span><span>平台</span><span>事件映射</span><span>状态</span><span style="text-align:right;">金额</span></div>` +
+        rows
+          .map((l) => {
+            const time = new Date(l._meta?.recvAt || l.clientTs || Date.now()).toLocaleTimeString('en-GB')
+            const color = COLOR_MAP[l.platform] || '#64748b'
+            const label = PLATFORM_META.find((m) => m.key === l.platform)?.label || l.platform
+            const valStr = l.props?.value != null ? `${l.props.value} ${l.props.currency || ''}` : '—'
+            return `
+              <div class="log-row ${l._seq === selectedLogSeq ? 'selected' : ''}" data-seq="${l._seq}">
+                <span class="cell-time">${time}</span>
+                <span class="cell-platform"><span class="dot" style="background:${color};"></span>${escapeHtml(label)}</span>
+                <span class="cell-event">${escapeHtml(l.funnelEvent)}<span class="arrow">→</span>${escapeHtml(l.platformEvent || '-')}</span>
+                <span>${statusBadge(l.status)}</span>
+                <span class="cell-val">${escapeHtml(valStr)}</span>
+              </div>
+            `
+          })
+          .join('')
+
+      table.querySelectorAll('.log-row[data-seq]').forEach((row) => {
+        row.onclick = () => {
+          selectedLogSeq = Number(row.dataset.seq)
+          renderServerLogs()
+        }
+      })
+
+      renderLogDetail(rows.find((r) => r._seq === selectedLogSeq) || rows[0])
+    }
+
+    function renderLogDetail(log) {
+      const pane = $('server-log-detail')
+      if (!log) {
+        pane.innerHTML = '<div class="empty"><strong>点击左侧任意日志查看详情</strong>将展示完整字段与语法高亮 JSON 载荷</div>'
+        return
+      }
+      const label = PLATFORM_META.find((m) => m.key === log.platform)?.label || log.platform
+      pane.innerHTML = `
+        <div class="detail-hd">
+          <div>
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
+              ${statusBadge(log.status)}
+              <span style="font-size:12px;color:var(--text-2);font-weight:600;">${escapeHtml(label)} · #${log._seq}</span>
+            </div>
+            <div class="detail-title">${escapeHtml(log.funnelEvent)} → ${escapeHtml(log.platformEvent || '-')}</div>
+          </div>
+          <button class="btn sm" id="btn-copy-detail">复制 JSON</button>
+        </div>
+
+        <div class="kv-grid">
+          <div class="kv-item"><span>Pixel ID</span><b title="${escapeHtml(log.pixelId || '-')}">${escapeHtml(log.pixelId || '-')}</b></div>
+          <div class="kv-item"><span>Event ID</span><b title="${escapeHtml(log.eventId || '-')}">${escapeHtml(log.eventId || '-')}</b></div>
+          <div class="kv-item"><span>Checkout ID</span><b>${escapeHtml(log.checkoutId || '-')}</b></div>
+          <div class="kv-item"><span>Order ID</span><b>${escapeHtml(log.orderId || '-')}</b></div>
+        </div>
+
+        <pre class="code">${highlightJson(log)}</pre>
+      `
+      $('btn-copy-detail').onclick = () => void copyText(JSON.stringify(log, null, 2), 'JSON 已复制')
+    }
+
+    /* ---------- 分发流（左表 + 右详情） ---------- */
+    function pushDispatchLog(kind, payload) {
+      dispatchLogs.push({ id: dispatchLogs.length + 1, at: new Date().toLocaleTimeString('en-GB'), kind, payload })
+      if (dispatchLogs.length > 200) dispatchLogs.shift()
+      renderDispatchLogs()
+    }
+
+    function renderDispatchLogs() {
+      $('cnt-dispatch').textContent = String(dispatchLogs.length)
+      const list = dispatchLogs.slice().reverse()
+      const table = $('dispatch-table')
+      if (!list.length) {
+        table.innerHTML = '<div class="empty"><strong>暂无分发记录</strong></div>'
+        $('dispatch-detail').innerHTML = '<div class="empty"><strong>选择一条记录查看标准载荷</strong></div>'
+        return
+      }
+      if (selectedDispatchIdx == null || !list.some((x) => x.id === selectedDispatchIdx)) {
+        selectedDispatchIdx = list[0].id
+      }
+      table.innerHTML =
+        `<div class="log-row head" style="grid-template-columns:68px 80px minmax(0,1fr) 90px;"><span>时间</span><span>类型</span><span>事件名</span><span style="text-align:right;">金额</span></div>` +
+        list
+          .map((item) => {
+            const name = item.payload?.name || item.payload?.state || item.payload?.message || '-'
+            const val = item.payload?.params?.value != null ? `${item.payload.params.value} ${item.payload.params.currency || ''}` : '—'
+            return `
+              <div class="log-row ${item.id === selectedDispatchIdx ? 'selected' : ''}" style="grid-template-columns:68px 80px minmax(0,1fr) 90px;" data-did="${item.id}">
+                <span class="cell-time">${item.at}</span>
+                <span class="status-badge ok">${escapeHtml(item.kind)}</span>
+                <span class="cell-event">${escapeHtml(name)}</span>
+                <span class="cell-val">${escapeHtml(val)}</span>
+              </div>
+            `
+          })
+          .join('')
+
+      table.querySelectorAll('.log-row[data-did]').forEach((row) => {
+        row.onclick = () => {
+          selectedDispatchIdx = Number(row.dataset.did)
+          renderDispatchLogs()
+        }
+      })
+
+      const cur = list.find((x) => x.id === selectedDispatchIdx) || list[0]
+      $('dispatch-detail').innerHTML = `
+        <div class="detail-hd">
+          <div class="detail-title">${escapeHtml(cur.kind)} · ${escapeHtml(cur.payload?.name || cur.payload?.state || '')}</div>
+          <button class="btn sm" id="btn-copy-disp">复制 JSON</button>
+        </div>
+        <pre class="code">${highlightJson(cur.payload)}</pre>
+      `
+      $('btn-copy-disp').onclick = () => void copyText(JSON.stringify(cur.payload, null, 2), '分发载荷已复制')
+    }
+
+    /* ---------- 第三方队列检查器 ---------- */
+    function safeSnapshot(arr) {
+      if (!arr) return []
+      try {
+        return Array.from(arr, (item) =>
+          item && typeof item === 'object' && typeof item.length === 'number' && !Array.isArray(item)
+            ? Array.from(item)
+            : item,
+        ).slice(-8)
+      } catch {
+        return []
+      }
+    }
+
+    function renderInspector() {
+      const checks = [
+        { key: 'tiktok',    name: 'TikTok · window.ttq',            ready: Boolean(window.ttq), queue: safeSnapshot(Array.isArray(window.ttq) ? window.ttq.filter(Array.isArray) : []) },
+        { key: 'axon',      name: 'AppLovin · window.axon',         ready: typeof window.axon === 'function', queue: safeSnapshot(window.axon?.operationQueue) },
+        { key: 'facebook',  name: 'Facebook · window.fbq',          ready: typeof window.fbq === 'function', queue: safeSnapshot(window.fbq?.queue) },
+        { key: 'google',    name: 'Google · window.dataLayer',      ready: typeof window.gtag === 'function', queue: safeSnapshot(window.dataLayer) },
+        { key: 'newsbreak', name: 'NewsBreak · window.nbpix',       ready: typeof window.nbpix === 'function', queue: safeSnapshot(window.nbpix?.queue) },
+        { key: 'pinterest', name: 'Pinterest · window.pintrk',      ready: typeof window.pintrk === 'function', queue: safeSnapshot(window.pintrk?.queue) },
+        { key: 'snapchat',  name: 'Snapchat · window.snaptr',       ready: typeof window.snaptr === 'function', queue: safeSnapshot(window.snaptr?.queue) },
+        { key: 'bigo',      name: 'Bigo · window.bgdataLayer',      ready: typeof window.bge === 'function', queue: safeSnapshot(window.bgdataLayer) },
+        { key: 'smartnews', name: 'SmartNews · SmartnewsAds.p',     ready: typeof window.SmartnewsAds?.p === 'function', queue: safeSnapshot(window.SmartnewsAds?.p?.queue) },
+        { key: 'mediago',   name: 'MediaGo · window._megoaa',       ready: Array.isArray(window._megoaa), queue: safeSnapshot(window._megoaa) },
+        { key: 'roai',      name: 'ROAI · window.trackingQueue',    ready: typeof window.roai === 'function', queue: safeSnapshot(window.trackingQueue) },
+        { key: 'mintegral', name: 'Mintegral · mintegralPixel',     ready: typeof window.mintegralPixel === 'function', queue: safeSnapshot(window.mintegralPixel?.operationQueue) },
+      ]
+
+      $('cnt-inspector').textContent = String(checks.filter((c) => c.ready).length)
+      const list = $('inspector-only-loaded').checked ? checks.filter((c) => c.ready) : checks
+
+      if (!list.length) {
+        $('inspector-grid').innerHTML = '<div class="empty" style="grid-column:1/-1;"><strong>暂无已加载的第三方脚本</strong>点击右上角「配置平台」开启对应平台。</div>'
+        return
+      }
+
+      $('inspector-grid').innerHTML = list
+        .map((c) => `
+          <div class="insp-card">
+            <div class="insp-hd">
+              <span style="display:flex;align-items:center;gap:7px;">
+                <span class="dot" style="background:${COLOR_MAP[c.key]};"></span>
+                ${escapeHtml(c.name)}
+              </span>
+              <span class="status-badge ${c.ready ? 'ok' : ''}">${c.ready ? `队列 ${c.queue.length}` : '未加载'}</span>
+            </div>
+            <pre class="code" style="min-height:110px;max-height:200px;">${c.queue.length ? highlightJson(c.queue) : '<span class="jnull">// 队列已清空或已被外部 SDK 消费</span>'}</pre>
+          </div>
+        `)
+        .join('')
+    }
+
+    /* ---------- SSE ---------- */
+    function connectSse() {
+      const es = new EventSource('/api/logs/stream')
+      es.addEventListener('init', (e) => { serverLogs = JSON.parse(e.data || '[]'); renderServerLogs() })
+      es.addEventListener('logs', (e) => {
+        const rows = JSON.parse(e.data || '[]')
+        serverLogs.push(...rows)
+        if (serverLogs.length > 300) serverLogs = serverLogs.slice(-300)
+        selectedLogSeq = rows[rows.length - 1]?._seq ?? selectedLogSeq
+        renderServerLogs()
+      })
+      es.addEventListener('clear', () => { serverLogs = []; selectedLogSeq = null; renderServerLogs() })
+    }
+
+    /* ---------- 事件绑定 ---------- */
+    document.querySelectorAll('[data-view-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        const tab = btn.dataset.viewTab
+        document.querySelectorAll('[data-view-tab]').forEach((b) => b.classList.toggle('active', b === btn))
+        $('view-panel-server').classList.toggle('hidden', tab !== 'server')
+        $('view-panel-dispatch').classList.toggle('hidden', tab !== 'dispatch')
+        $('view-panel-inspector').classList.toggle('hidden', tab !== 'inspector')
+        if (tab === 'inspector') renderInspector()
+      }
+    })
+
+    document.querySelectorAll('[data-cfg-tab]').forEach((btn) => {
+      btn.onclick = () => {
+        currentConfigTab = btn.dataset.cfgTab
+        document.querySelectorAll('[data-cfg-tab]').forEach((b) => {
+          b.className = `btn sm ${b === btn ? 'primary' : 'ghost'}`
+        })
+        $('cfg-panel-form').classList.toggle('hidden', currentConfigTab !== 'form')
+        $('cfg-panel-json').classList.toggle('hidden', currentConfigTab !== 'json')
+      }
+    })
+
+    document.querySelectorAll('[data-preset]').forEach((btn) => {
+      btn.onclick = () => {
+        const p = PRESETS[btn.dataset.preset]
+        if (!p) return
+        $('p-value').value = p.value.toFixed(2)
+        $('p-currency').value = p.currency
+        $('p-product-id').value = p.productId
+        $('p-product-name').value = p.productName
+        $('p-payment-type').value = p.paymentType
+        $('p-shipping').value = p.shipping
+        $('p-tax').value = p.tax
+        $('p-country').value = p.country
+        updateOrderSummary()
+        toast(`已应用预设：${btn.textContent}`)
+      }
+    })
+
+    ;['p-checkout-id', 'p-order-id', 'p-value', 'p-currency', 'p-payment-type'].forEach((id) => {
+      $(id).addEventListener('input', updateOrderSummary)
+      $(id).addEventListener('change', updateOrderSummary)
+    })
+
+    $('btn-fill-sample').onclick = () => {
+      PLATFORM_META.forEach((m) => {
+        $(`chk-${m.key}`).checked = true
+        $(`row-${m.key}`).classList.add('enabled')
+        if (!m.noInput) $(`val-${m.key}`).value = m.sample
+      })
+      toast('已勾选全部 12 平台示例')
+    }
+    $('btn-clear-ids').onclick = () => {
+      try { localStorage.removeItem(STORAGE_CFG_KEY) } catch {}
+      location.reload()
+    }
+    $('btn-init').onclick = async () => { saveCurrentCfg(); await doInitSdk(); closeDrawers() }
+    $('btn-save-reload').onclick = () => { saveCurrentCfg(); location.reload() }
+
+    $('btn-consent-cycle').onclick = async () => {
+      const seq = ['granted', 'pending', 'denied']
+      const next = seq[(seq.indexOf(getConsent()) + 1) % seq.length]
+      await consent(next)
+      await flushPixelLogs()
+      updateStatusUI()
+      renderInspector()
+      toast(`Consent 已切换为 ${next}`)
+    }
+
+    $('btn-new-ids').onclick = $('btn-drawer-new-ids').onclick = () => refreshTestIds(false)
+    $('btn-copy-session').onclick = () => void copyText($('btn-copy-session').dataset.full || '', 'Session ID 已复制')
+    $('btn-flush').onclick = async () => { await flushPixelLogs(); toast('已 Flush 日志') }
+    $('btn-clear-server-logs').onclick = async () => { await fetch('/api/logs/clear', { method: 'POST' }); toast('服务端日志已清空') }
+    $('btn-clear-dispatch').onclick = () => { dispatchLogs = []; selectedDispatchIdx = null; renderDispatchLogs() }
+    $('btn-refresh-inspector').onclick = () => { renderInspector(); toast('队列快照已刷新') }
+    $('inspector-only-loaded').onchange = renderInspector
+    $('filter-platform').onchange = renderServerLogs
+    $('filter-status').onchange = renderServerLogs
+    $('filter-search').oninput = renderServerLogs
+
+    $('btn-reset-dedupe').onclick = () => {
+      for (const k of Object.keys(localStorage)) {
+        if (k.startsWith('pixel_dedupe:') || k === 'pixel_tracking_id') localStorage.removeItem(k)
+      }
+      resetPixelDedupeMemory()
+      resetPageViewTracked()
+      refreshLocks()
+      toast('去重锁已清空')
+    }
+
+    async function afterFire(label) {
+      await flushPixelLogs()
+      updateStatusUI()
+      renderInspector()
+      if (label) toast(`已触发 ${label}`)
+    }
+
+    async function firePageView(silent = false) {
+      flash('ev-pv')
+      await track('page_view', {}, { checkoutId: readFormParams().checkoutId })
+      await afterFire(silent ? '' : 'PageView')
+    }
+    async function fireViewContent(silent = false) {
+      flash('ev-vc')
+      const p = readFormParams()
+      await trackViewContent({ value: p.value, currency: p.currency, productId: p.productId, productName: p.productName, items: p.items, checkoutId: p.checkoutId })
+      await afterFire(silent ? '' : 'ViewContent')
+    }
+    async function fireInitiateCheckout(silent = false) {
+      flash('ev-ic')
+      const p = readFormParams()
+      await trackInitiateCheckout({ value: p.value, currency: p.currency, items: p.items, checkoutId: p.checkoutId })
+      await afterFire(silent ? '' : 'InitiateCheckout')
+    }
+    async function fireAddPaymentInfo(silent = false) {
+      flash('ev-api')
+      const p = readFormParams()
+      await trackAddPaymentInfo({ value: p.value, currency: p.currency, paymentType: p.paymentType, email: p.email, phone: p.phone, items: p.items, checkoutId: p.checkoutId })
+      await afterFire(silent ? '' : 'AddPaymentInfo')
+    }
+    async function firePlaceAnOrder(silent = false) {
+      flash('ev-pao')
+      const p = readFormParams()
+      await trackPlaceAnOrder({ value: p.value, currency: p.currency, items: p.items, checkoutId: p.checkoutId })
+      await afterFire(silent ? '' : 'PlaceAnOrder')
+    }
+    async function firePurchase(silent = false) {
+      flash('ev-buy')
+      const p = readFormParams()
+      await trackPurchase(
+        getSkipPlatforms(),
+        {
+          orderId: p.orderId, email: p.email, phone: p.phone, countryCode: p.countryCode,
+          value: p.value, subtotal: Math.max(0, p.value - p.shipping - p.tax),
+          currency: p.currency, productName: p.productName, shipping: p.shipping, tax: p.tax, lineItems: p.items,
+        },
+        p.checkoutId,
+      )
+      await afterFire(silent ? '' : `Purchase · ${p.orderId}`)
+    }
+
+    $('ev-pv').onclick = () => void firePageView()
+    $('ev-vc').onclick = () => void fireViewContent()
+    $('ev-ic').onclick = () => void fireInitiateCheckout()
+    $('ev-api').onclick = () => void fireAddPaymentInfo()
+    $('ev-pao').onclick = () => void firePlaceAnOrder()
+    $('ev-buy').onclick = () => void firePurchase()
+
+    $('btn-run-funnel').onclick = async () => {
+      if (funnelRunning) return
+      funnelRunning = true
+      const btn = $('btn-run-funnel')
+      btn.disabled = true
+      btn.textContent = '运行中…'
+      try {
+        refreshTestIds(true)
+        const wait = (ms) => new Promise((r) => setTimeout(r, ms))
+        await firePageView(true); await wait(220)
+        await fireViewContent(true); await wait(220)
+        await fireInitiateCheckout(true); await wait(220)
+        await fireAddPaymentInfo(true); await wait(220)
+        await firePurchase(true)
+        toast('全漏斗 5 步上报完成')
+      } finally {
+        funnelRunning = false
+        btn.disabled = false
+        btn.textContent = '▶ 一键跑全漏斗'
+      }
+    }
+
+    $('ev-bootstrap').onclick = async () => {
+      let integrations = SAMPLE_INTEGRATIONS
+      if (currentConfigTab === 'json') { try { integrations = JSON.parse($('integrations-json').value) } catch {} }
+      await bootstrapCheckoutPixels({ force: false, integrations })
+      await afterFire('bootstrapCheckoutPixels')
+    }
+
+    $('ev-report-order').onclick = async () => {
+      const p = readFormParams()
+      let integrations = SAMPLE_INTEGRATIONS
+      if (currentConfigTab === 'json') { try { integrations = JSON.parse($('integrations-json').value) } catch {} }
+      await reportOrderPurchasePixels({
+        orderLike: {
+          checkoutId: p.checkoutId, orderId: p.orderId,
+          costs: { total: p.value, subtotal: Math.max(0, p.value - p.shipping - p.tax), shipping: p.shipping, tax: p.tax, currencyCode: p.currency },
+          allLineItems: p.items, contact: { email: p.email, phone: p.phone },
+          shippingAddress: { countryCode: p.countryCode }, shop: { intergrations: integrations },
+        },
+      })
+      await afterFire('reportOrderPurchasePixels')
+    }
+
+    $('ev-custom').onclick = async () => {
+      const name = $('custom-ev-name').value.trim()
+      if (!name) return
+      let props = {}
+      try { props = JSON.parse($('custom-ev-props').value || '{}') } catch { toast('自定义参数 JSON 格式有误'); return }
+      await track(name, props, { checkoutId: $('p-checkout-id').value.trim() })
+      await afterFire(`自定义事件 ${name}`)
+    }
+
+    renderPlatformForm()
+    refreshTestIds(true)
+    connectSse()
+    await doInitSdk(true)
+  </script>
+</body>
+</html>

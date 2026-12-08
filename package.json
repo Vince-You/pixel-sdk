@@ -1,37 +1,58 @@
 {
   "name": "@oy/pixel-sdk",
-  "version": "1.0.0",
+  "version": "2.0.0",
   "private": true,
-  "description": "独立的像素上报 SDK（纯 JS ESM，无框架依赖）：12 个广告平台 × 6 个电商事件",
+  "description": "TypeScript 广告像素上报 SDK（Provider 插件化架构，无框架依赖）：12 个广告平台 × 统一事件分发",
   "type": "module",
-  "main": "./index.js",
-  "module": "./index.js",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "exports": {
-    ".": "./index.js",
-    "./bootstrap": "./bootstrap.js",
-    "./init": "./init.js",
-    "./core/*": "./core/*",
-    "./platforms/*": "./platforms/*",
-    "./events/*": "./events/*"
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./bootstrap": {
+      "types": "./dist/bootstrap.d.ts",
+      "import": "./dist/bootstrap.js"
+    },
+    "./providers": {
+      "types": "./dist/providers/index.d.ts",
+      "import": "./dist/providers/index.js"
+    },
+    "./providers/*": {
+      "types": "./dist/providers/*.d.ts",
+      "import": "./dist/providers/*.js"
+    },
+    "./core/*": {
+      "types": "./dist/core/*.d.ts",
+      "import": "./dist/core/*.js"
+    }
   },
   "files": [
-    "index.js",
-    "init.js",
-    "bootstrap.js",
-    "core",
-    "platforms",
-    "events",
+    "dist",
+    "src",
     "README.md"
   ],
   "sideEffects": false,
   "scripts": {
-    "test": "node test/smoke.mjs"
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "prepare": "npm run build",
+    "dev": "tsc -p tsconfig.json && node server/server.mjs",
+    "test": "tsc -p tsconfig.json && node server/server.mjs",
+    "test:smoke": "tsc -p tsconfig.json && node test/smoke.mjs"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.0"
   },
   "keywords": [
     "pixel",
     "tracking",
+    "typescript",
     "tiktok",
     "facebook",
+    "newsbreak",
     "google-analytics",
     "snapchat",
     "pinterest"
