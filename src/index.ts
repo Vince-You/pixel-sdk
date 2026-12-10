@@ -91,12 +91,14 @@ import {
   resetPageViewTracked,
   track,
   trackAddPaymentInfo,
+  trackAddToCart,
   trackInitiateCheckout,
   trackPageView,
   trackPageViewRaw,
   trackPlaceAnOrder,
   trackPurchase,
   trackPurchaseComplete,
+  trackSearch,
   trackViewContent,
 } from './sdk.js'
 import {
@@ -179,6 +181,8 @@ export {
   resetPageViewTracked,
   trackInitiateCheckout,
   trackViewContent,
+  trackAddToCart,
+  trackSearch,
   trackAddPaymentInfo,
   trackPlaceAnOrder,
   trackPurchase,

@@ -66,7 +66,8 @@ function readAttribution(): Record<string, string> {
 function canSend(): boolean {
   if (!isBrowser()) return false
   const config = getPixelSdkConfig()
-  return Boolean(config.enableLog && config.statsApiBase)
+  if (!config.enableLog) return false
+  return Boolean(config.logSink || config.statsApiBase)
 }
 
 function resolveFetch(): typeof fetch | null {
@@ -187,7 +188,7 @@ export function logPixel(input: PixelLogInput): void {
   }
   touchSession()
   const adParams = input.adParams ?? readAttribution()
-  queue.push({
+  const entry: QueuedPixelLog = {
     ingestionId: input.ingestionId || newIngestionId('pix'),
     platform: input.platform,
     pixelId: input.pixelId ?? (pixelIdResolver ? pixelIdResolver(input.platform) : null) ?? null,
@@ -206,7 +207,19 @@ export function logPixel(input: PixelLogInput): void {
     props: input.props || {},
     ...(adParams && Object.keys(adParams).length ? { adParams } : {}),
     clientTs: new Date().toISOString(),
-  })
+  }
+
+  const sink = getPixelSdkConfig().logSink
+  if (typeof sink === 'function') {
+    try {
+      sink(entry)
+    } catch (err) {
+      debugLog('pixels/log logSink error:', err)
+    }
+    return
+  }
+
+  queue.push(entry)
   if (queue.length >= 12) void flushPixelLogs()
   else scheduleFlush()
 }

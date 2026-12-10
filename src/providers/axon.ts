@@ -10,6 +10,7 @@ import {
   mapAxonPaymentType,
   normalizePhone,
   resolvePixelUserId,
+  resolveSearchQuery,
   roundMoney,
   stripGid,
 } from '../core/normalize.js'
@@ -230,6 +231,43 @@ export function axon(options: AxonProviderOptions): PixelProvider | null {
             { dedupe_id: event.eventId },
           )
           return { status: 'success', platformEvent: 'view_item' }
+        }
+
+        case 'add_to_cart': {
+          const normalizedProductId = stripGid(p.productId) || p.productId || '0'
+          const items = buildAxonItems(
+            p.items,
+            { id: normalizedProductId, name: p.productName || p.name || 'Product', price: value, quantity: 1 },
+            categoryBrand,
+          )
+          const userId = resolvePixelUserId(p.email)
+          callAxon(
+            fn,
+            'add_to_cart',
+            {
+              currency,
+              value,
+              items,
+              ...(userId ? { user_data: { user_id: userId } } : {}),
+            },
+            { dedupe_id: event.eventId },
+          )
+          return { status: 'success', platformEvent: 'add_to_cart' }
+        }
+
+        case 'search': {
+          const searchPayload: Record<string, unknown> = {
+            search_term: resolveSearchQuery(p),
+          }
+          if (p.items && p.items.length > 0) {
+            const results = buildAxonItems(p.items, undefined, categoryBrand)
+            // 无真实商品时不传占位 results（避免 item_id=0 污染）
+            if (results.length > 0 && results[0].item_id !== '0') {
+              searchPayload.results = results
+            }
+          }
+          callAxon(fn, 'search', searchPayload, { dedupe_id: event.eventId })
+          return { status: 'success', platformEvent: 'search' }
         }
 
         case 'add_payment_info': {

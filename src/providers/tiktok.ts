@@ -17,6 +17,7 @@ import {
   extractLineItemFields,
   normalizePhoneE164,
   resolveLineItems,
+  resolveSearchQuery,
   roundMoney,
   stripGid,
 } from '../core/normalize.js'
@@ -186,17 +187,23 @@ function toGenericParams(event: PixelDispatchEvent): Record<string, unknown> {
   if (orderId) out.order_id = orderId
   if (p.value != null) out.value = roundMoney(p.value)
   if (p.currency) out.currency = p.currency
-  if (p.query) out.query = p.query
-  const { contentId, contents } = toTikTokContents(event)
-  if (contents.length > 0) {
-    out.content_type = 'product'
-    out.contents = contents
+  const searchQuery = resolveSearchQuery(p)
+  if (searchQuery) {
+    out.search_string = searchQuery
+    out.query = searchQuery
   }
-  if (contentId && out.content_id == null) {
-    out.content_id = contentId
-  }
-  if ((p.productName || p.name) && out.content_name == null) {
-    out.content_name = p.productName || p.name
+  if (event.name !== 'search') {
+    const { contentId, contents } = toTikTokContents(event)
+    if (contents.length > 0) {
+      out.content_type = 'product'
+      out.contents = contents
+    }
+    if (contentId && out.content_id == null) {
+      out.content_id = contentId
+    }
+    if ((p.productName || p.name) && out.content_name == null) {
+      out.content_name = p.productName || p.name
+    }
   }
   return out
 }

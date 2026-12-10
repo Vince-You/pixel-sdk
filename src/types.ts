@@ -115,6 +115,11 @@ export interface PixelSdkConfig {
    * 传 [] 可禁用内置黑名单。
    */
   tiktokPurchaseBlockedShopIds?: string[]
+  /**
+   * 自定义日志接收器（可选）：注入后 logPixel() 将直接把标准化日志交给该回调处理，
+   * 不再进入内置批量 fetch 队列（适用于主题侧桥接到 window.yxTrackingV3.logPixel）。
+   */
+  logSink?: ((entry: PixelLogInput) => void) | null
 }
 
 /** 宿主通过 contextProvider 注入的结账上下文。 */
@@ -244,6 +249,8 @@ export interface PixelEventParams {
   externalId?: string
   name?: string
   query?: string
+  /** 搜索关键词别名（与 query 互认，对齐主题侧 yx_analytics.js） */
+  search_string?: string
   [key: string]: unknown
 }
 

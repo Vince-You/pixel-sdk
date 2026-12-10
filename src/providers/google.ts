@@ -11,7 +11,7 @@ import type {
 import { debugLog } from '../core/config.js'
 import { isBrowser, joinPixelIds, loadScript } from '../core/env.js'
 import { hasGoogleGtagConfig, resolveGoogleGtagConfig } from '../core/integrations.js'
-import { buildGtagItems, roundMoney, stripGid } from '../core/normalize.js'
+import { buildGtagItems, resolveSearchQuery, roundMoney, stripGid } from '../core/normalize.js'
 
 const GTAG_SCRIPT_ID = 'google-gtag-js'
 const GTAG_INLINE_SCRIPT_ID = 'google-gtag-inline'
@@ -169,6 +169,23 @@ export function google(options: GoogleProviderOptions): PixelProvider | null {
           })
           gtag('event', 'view_item', { currency, value, items })
           return { status: 'success', platformEvent: 'view_item' }
+        }
+
+        case 'add_to_cart': {
+          const id = stripGid(p.productId) || p.productId || '0'
+          const items = buildGtagItems(p.items, {
+            id,
+            name: p.productName || p.name || 'Product',
+            price: value,
+            quantity: 1,
+          })
+          gtag('event', 'add_to_cart', { currency, value, items })
+          return { status: 'success', platformEvent: 'add_to_cart' }
+        }
+
+        case 'search': {
+          gtag('event', 'search', { search_term: resolveSearchQuery(p) })
+          return { status: 'success', platformEvent: 'search' }
         }
 
         case 'add_payment_info': {

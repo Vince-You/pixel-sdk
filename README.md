@@ -154,19 +154,19 @@ await Pixel.init({ providers: [myPlatform] })
 
 ## 支持的平台与标准事件
 
-| 平台 | `page_view` | `begin_checkout` | `product_view` | `add_payment_info` | `place_an_order` | `purchase` |
-| --- | --- | --- | --- | --- | --- | --- |
-| TikTok | ✅ (`Pageview`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `order_id` + `identify`，支持店铺黑名单) |
-| Facebook | ✅ (`PageView`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | ✅ (兜底 `InitiateCheckout`) | ✅ (`Purchase`) |
-| NewsBreak | ✅ (`pageload`) | ✅ (`initiate_checkout`) | ✅ (`view_content`) | ✅ (`add_payment_info` + `place_an_order`) | — | ✅ (`complete_payment` + `pixelv2`) |
-| Bigo | ✅ (`PageView`) | — | — | — | — | ✅ (`ec_purchase`) |
-| ROAI | ✅ (`page_view`) | ✅ (`begin_checkout`) | — | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
-| Axon (AppLovin) | ✅ (`page_view`) | ✅ (`begin_checkout`) | ✅ (`view_item`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
-| Pinterest | ✅ (`pagevisit`) | ✅ (`initiatecheckout`) | ✅ (`viewcontent`) | ✅ (`addpaymentinfo`) | ✅ (兜底 `initiatecheckout`) | ✅ (`checkout`) |
-| Google (GA4/Ads) | ✅ (`page_view`) | ✅ (`begin_checkout`) | ✅ (`view_item`) | ✅ (`add_payment_info`) | — | ✅ (`purchase` + `conversion`) |
-| SmartNews | ✅ (`PageView`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase`) |
-| MediaGo | ✅ (`pageview`) | ✅ (`conversionType=7`) | ✅ (`view_content`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
-| Snapchat | ✅ (`PAGE_VIEW`) | ✅ (`START_CHECKOUT`) | ✅ (`VIEW_CONTENT`) | ✅ (`ADD_BILLING`) | — | ✅ (`PURCHASE`) |
-| Mintegral | ✅ (`page_view`) | ✅ (`begin_checkout`) | ✅ (`product_view`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
+| 平台 | `page_view` | `product_view` | `add_to_cart` | `search` | `begin_checkout` | `add_payment_info` | `place_an_order` | `purchase` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| TikTok | ✅ (`Pageview`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `order_id` + `identify`，支持店铺黑名单) |
+| Facebook | ✅ (`PageView`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | ✅ (兜底 `InitiateCheckout`) | ✅ (`Purchase`) |
+| NewsBreak | ✅ (`pageload`) | ✅ (`view_content`) | ✅ (`add_to_cart`) | ✅ (`search`，关键词写入 `nb_value`) | ✅ (`initiate_checkout`) | ✅ (`add_payment_info` + `place_an_order`) | — | ✅ (`complete_payment` + `pixelv2`) |
+| Bigo | ✅ (`PageView`) | — | — | — | — | — | — | ✅ (`ec_purchase`) |
+| ROAI | ✅ (`page_view`) | ✅ (`product_view`) | ✅ (`add_to_cart`) | — | ✅ (`begin_checkout`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
+| Axon (AppLovin) | ✅ (`page_view`) | ✅ (`view_item`) | ✅ (`add_to_cart`) | ✅ (`search` + `search_term` / `results`) | ✅ (`begin_checkout`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
+| Pinterest | ✅ (`pagevisit`) | ✅ (`viewcontent`) | ✅ (`AddToCart`) | ✅ (`search` + `search_query`) | ✅ (`initiatecheckout`) | ✅ (`addpaymentinfo`) | ✅ (兜底 `initiatecheckout`) | ✅ (`checkout`) |
+| Google (GA4/Ads) | ✅ (`page_view`) | ✅ (`view_item`) | ✅ (`add_to_cart`) | ✅ (`search` + `search_term`) | ✅ (`begin_checkout`) | ✅ (`add_payment_info`) | — | ✅ (`purchase` + `conversion`) |
+| SmartNews | ✅ (`PageView`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase`) |
+| MediaGo | ✅ (`pageview`) | ✅ (`view_content`) | ✅ (`add_to_cart`, `convType=4`) | — | ✅ (`convType=7`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
+| Snapchat | ✅ (`PAGE_VIEW`) | ✅ (`VIEW_CONTENT`) | ✅ (`ADD_CART`) | ✅ (`SEARCH`) | ✅ (`START_CHECKOUT`) | ✅ (`ADD_BILLING`) | — | ✅ (`PURCHASE`) |
+| Mintegral | ✅ (`page_view`) | ✅ (`product_view`) | ✅ (`product_add_to_cart`) | ✅ (`search` + `keywords`) | ✅ (`begin_checkout`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
 
-> 别名兼容：`track('pageview')` 等价于 `page_view`、`track('initiate_checkout')` 等价于 `begin_checkout`、`track('view_content')` 等价于 `product_view`。同时支持 `search`（NewsBreak 自动以搜索关键词作为 `nb_value`）、`add_to_cart` 等通用标准事件。
+> 别名兼容：`track('pageview')` 等价于 `page_view`、`track('initiate_checkout')` 等价于 `begin_checkout`、`track('view_content')` 等价于 `product_view`。同时支持 `sdk.logSink` 自定义日志接收器（便于 Shopify 主题侧桥接到既有日志队列）。

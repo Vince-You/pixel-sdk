@@ -16,6 +16,7 @@ import {
   normalizePhone,
   resolveLineItems,
   resolvePixelUserId,
+  resolveSearchQuery,
   roundMoney,
 } from '../core/normalize.js'
 
@@ -125,8 +126,8 @@ function mapMintegralPaymentType(paymentType?: string): string {
   if (!paymentType) return 'other'
   if (MINTEGRAL_CREDIT_CARD_TYPES.includes(paymentType)) return 'credit_card'
   if (paymentType === 'paypal') return 'paypal'
-  if (paymentType === 'applePay') return 'apple_pay'
-  if (paymentType === 'googlePay') return 'google_pay'
+  if (paymentType === 'applePay' || paymentType === 'apple_pay') return 'apple_pay'
+  if (paymentType === 'googlePay' || paymentType === 'google_pay') return 'google_pay'
   return 'other'
 }
 
@@ -205,6 +206,26 @@ export function mintegral(options: MintegralProviderOptions = { enabled: true })
           if (items.length === 0) return false
           const fired = fireMintegral('product_view', { currency, value, items })
           return fired ? { status: 'success', platformEvent: 'product_view' } : false
+        }
+
+        case 'add_to_cart': {
+          const sourceItems =
+            p.items && p.items.length > 0
+              ? p.items
+              : p.productId
+                ? [{ id: p.productId, name: p.productName ?? p.name, price: value, quantity: 1 }]
+                : []
+          let items = buildMintegralItems(sourceItems)
+          if (items.length === 0) {
+            items = buildMintegralItems([{ id: '0', name: 'Product', price: value, quantity: 1 }])
+          }
+          const fired = fireMintegral('product_add_to_cart', { currency, value, items })
+          return fired ? { status: 'success', platformEvent: 'product_add_to_cart' } : false
+        }
+
+        case 'search': {
+          const fired = fireMintegral('search', { keywords: resolveSearchQuery(p) })
+          return fired ? { status: 'success', platformEvent: 'search' } : false
         }
 
         case 'add_payment_info': {

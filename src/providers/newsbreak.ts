@@ -15,7 +15,7 @@ import type {
 } from '../types.js'
 import { debugLog } from '../core/config.js'
 import { isBrowser, joinPixelIds, sleep, toIdList } from '../core/env.js'
-import { normalizePhone, roundMoney, sha256Hex } from '../core/normalize.js'
+import { normalizePhone, resolveSearchQuery, roundMoney, sha256Hex } from '../core/normalize.js'
 
 const SCRIPT_SRC_BASE = 'https://static.newsbreak.com/business/tracking/nbpixel.js'
 const PROCESS_WAIT_MS = 5000
@@ -742,7 +742,7 @@ export function newsbreak(options: NewsBreakProviderOptions): PixelProvider | nu
 
         case 'search': {
           // 同步 Checkout-v2：search 的 nb_value 传搜索关键词，金额 0 不会被记成一次搜索
-          const keyword = String(p.query ?? p.search_string ?? '').trim()
+          const keyword = resolveSearchQuery(p)
           await waitForNewsBreakReady()
           const searchPayload: Record<string, unknown> = {
             ...(keyword ? { nb_value: keyword } : {}),

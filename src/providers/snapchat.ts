@@ -10,6 +10,7 @@ import {
   buildItemIds,
   normalizePhone,
   resolveLineItems,
+  resolveSearchQuery,
   roundMoney,
   stripGid,
   sumOrderQuantity,
@@ -138,6 +139,34 @@ export function snapchat(options: SnapchatProviderOptions): PixelProvider | null
             ...(itemIds.length > 0 ? { item_ids: itemIds } : {}),
           })
           return { status: 'success', platformEvent: 'VIEW_CONTENT' }
+        }
+
+        case 'add_to_cart': {
+          const normalizedProductId = stripGid(p.productId) || p.productId
+          const itemIds =
+            p.items && p.items.length > 0
+              ? buildItemIds(p.items)
+              : normalizedProductId
+                ? [normalizedProductId]
+                : []
+          snaptr('track', 'ADD_CART', {
+            currency,
+            price: value,
+            client_dedup_id: event.eventId,
+            ...(itemIds.length > 0 ? { item_ids: itemIds } : {}),
+            number_items: sumOrderQuantity(p.items),
+          })
+          return { status: 'success', platformEvent: 'ADD_CART' }
+        }
+
+        case 'search': {
+          snaptr('track', 'SEARCH', {
+            currency,
+            price: value,
+            search_string: resolveSearchQuery(p),
+            client_dedup_id: event.eventId,
+          })
+          return { status: 'success', platformEvent: 'SEARCH' }
         }
 
         case 'add_payment_info': {

@@ -31,7 +31,7 @@ import {
 import { isBrowser, sleep, storageSet } from './core/env.js'
 import { parseShopIntegrations } from './core/integrations.js'
 import { installPixelLogFlushListeners, setAttributionReader } from './core/log.js'
-import { pixelLogProps, roundMoney } from './core/normalize.js'
+import { pixelLogProps, resolveSearchQuery, roundMoney } from './core/normalize.js'
 import { createProvidersFromIntegrations, readNewsBreakAttribution } from './providers/index.js'
 
 /** 事件别名映射（兼容 pixel-tracker 与原有 pixel-sdk 命名）。 */
@@ -151,7 +151,7 @@ export async function track(
             shipping: params.shipping,
             tax: params.tax,
             payment_type: params.paymentType,
-            search_string: params.query,
+            search_string: resolveSearchQuery(params) || undefined,
             items: params.items,
           }),
     skipPlatforms: options.skipPlatforms?.length ? new Set(options.skipPlatforms) : undefined,
@@ -226,6 +226,60 @@ export async function trackViewContent(params: {
       items: params.items,
     },
     { checkoutId: params.checkoutId, pageType: params.pageType },
+  )
+}
+
+export async function trackAddToCart(params: {
+  value: MoneyInput
+  currency?: string
+  productId?: string
+  productName?: string
+  items?: RawLineItem[]
+  checkoutId?: string
+  pageType?: string
+  skipPlatforms?: string[]
+}): Promise<void> {
+  await track(
+    'add_to_cart',
+    {
+      value: roundMoney(params.value),
+      currency: params.currency || 'USD',
+      productId: params.productId,
+      productName: params.productName,
+      items: params.items,
+    },
+    {
+      checkoutId: params.checkoutId,
+      pageType: params.pageType,
+      skipPlatforms: params.skipPlatforms,
+    },
+  )
+}
+
+export async function trackSearch(params: {
+  query?: string
+  search_string?: string
+  currency?: string
+  items?: RawLineItem[]
+  checkoutId?: string
+  pageType?: string
+  skipPlatforms?: string[]
+}): Promise<void> {
+  const keyword = resolveSearchQuery(params)
+  await track(
+    'search',
+    {
+      value: 0,
+      currency: params.currency || 'USD',
+      query: keyword,
+      search_string: keyword,
+      items: params.items,
+    },
+    {
+      checkoutId: params.checkoutId,
+      pageType: params.pageType,
+      skipPlatforms: params.skipPlatforms,
+    },
   )
 }
 

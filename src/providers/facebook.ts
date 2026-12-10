@@ -15,6 +15,7 @@ import {
   extraParamsOf,
   extractLineItemFields,
   resolveLineItems,
+  resolveSearchQuery,
   roundMoney,
   stripGid,
 } from '../core/normalize.js'
@@ -77,14 +78,17 @@ function toGenericParams(event: PixelDispatchEvent): Record<string, unknown> {
   if (p.value != null) out.value = roundMoney(p.value)
   if (p.currency) out.currency = p.currency
   if (p.name || p.productName) out.content_name = p.name || p.productName
-  if (p.query) out.search_string = p.query
-  const items = p.items ?? []
-  if (items.length) {
-    const normalized = items.map(extractLineItemFields)
-    out.content_type = 'product'
-    out.content_ids = normalized.map((i) => i.id)
-    out.contents = normalized.map((i) => ({ id: i.id, quantity: i.quantity, item_price: i.price }))
-    out.num_items = normalized.reduce((sum, i) => sum + i.quantity, 0)
+  const searchQuery = resolveSearchQuery(p)
+  if (searchQuery) out.search_string = searchQuery
+  if (event.name !== 'search') {
+    const items = p.items ?? []
+    if (items.length) {
+      const normalized = items.map(extractLineItemFields)
+      out.content_type = 'product'
+      out.content_ids = normalized.map((i) => i.id)
+      out.contents = normalized.map((i) => ({ id: i.id, quantity: i.quantity, item_price: i.price }))
+      out.num_items = normalized.reduce((sum, i) => sum + i.quantity, 0)
+    }
   }
   return out
 }

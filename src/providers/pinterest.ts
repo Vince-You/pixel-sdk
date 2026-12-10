@@ -6,7 +6,12 @@ import type { PintrkFunction, PixelProvider, ProviderTrackResult } from '../type
 import { debugLog } from '../core/config.js'
 import { hasPixelFired } from '../core/dedupe.js'
 import { isBrowser, joinPixelIds, loadScript } from '../core/env.js'
-import { buildPinterestLineItems, roundMoney, sumOrderQuantity } from '../core/normalize.js'
+import {
+  buildPinterestLineItems,
+  resolveSearchQuery,
+  roundMoney,
+  sumOrderQuantity,
+} from '../core/normalize.js'
 
 const PINTEREST_SCRIPT_SRC = 'https://s.pinimg.com/ct/core.js'
 
@@ -126,6 +131,33 @@ export function pinterest(options: PinterestProviderOptions): PixelProvider | nu
             event_id: event.eventId,
           })
           return { status: 'success', platformEvent: 'viewcontent' }
+        }
+
+        case 'add_to_cart': {
+          const lineItems =
+            items.length > 0
+              ? buildPinterestLineItems(items)
+              : p.productId
+                ? buildPinterestLineItems([
+                    { productId: p.productId, name: p.productName ?? p.name, price: value, quantity: 1 },
+                  ])
+                : undefined
+          pintrk('track', 'AddToCart', {
+            value,
+            currency,
+            order_quantity: sumOrderQuantity(items),
+            event_id: event.eventId,
+            ...(lineItems ? { line_items: lineItems } : {}),
+          })
+          return { status: 'success', platformEvent: 'AddToCart' }
+        }
+
+        case 'search': {
+          pintrk('track', 'search', {
+            search_query: resolveSearchQuery(p),
+            event_id: event.eventId,
+          })
+          return { status: 'success', platformEvent: 'search' }
         }
 
         case 'add_payment_info': {

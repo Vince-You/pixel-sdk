@@ -28,6 +28,7 @@ function createDefaults(): Required<PixelSdkConfig> {
     debug: false,
     purchaseSettleMs: 1000,
     tiktokPurchaseBlockedShopIds: [...DEFAULT_TIKTOK_PURCHASE_BLOCKED_SHOP_IDS],
+    logSink: null,
   }
 }
 

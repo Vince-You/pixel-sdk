@@ -134,6 +134,18 @@ export function roai(options: RoaiProviderOptions): PixelProvider | null {
       const currency = p.currency || 'USD'
 
       switch (event.name) {
+        case 'product_view': {
+          fn('event', 'product_view', { value, currency, items: p.items ?? [] })
+          debugLog('ROAI product_view tracked:', value)
+          return { status: 'success', platformEvent: 'product_view' }
+        }
+
+        case 'add_to_cart': {
+          fn('event', 'add_to_cart', { value, currency, items: p.items ?? [] })
+          debugLog('ROAI add_to_cart tracked:', value)
+          return { status: 'success', platformEvent: 'add_to_cart' }
+        }
+
         case 'begin_checkout': {
           fn('event', 'begin_checkout', { value, currency, items: p.items ?? [] })
           debugLog('ROAI begin_checkout tracked:', value)

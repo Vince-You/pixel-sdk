@@ -24,7 +24,13 @@ const CANONICAL_PARAM_KEYS = new Set([
   'externalId',
   'name',
   'query',
+  'search_string',
 ])
+
+/** 读取搜索关键词（兼容 query 与 search_string 两种传参）。 */
+export function resolveSearchQuery(params?: PixelEventParams | null): string {
+  return String(params?.query ?? params?.search_string ?? '').trim()
+}
 
 /** 提取标准字段之外的自定义参数，供 Facebook / TikTok 等平台透传。 */
 export function extraParamsOf(params: PixelEventParams): Record<string, unknown> {
@@ -396,14 +402,18 @@ export function buildAxonItems(
   if (items && items.length > 0) {
     return items.map((item) => {
       const f = extractLineItemFields(item)
+      const productId =
+        stripGid(item?.product?.id ?? item?.productId ?? item?.id) || f.id || fallback.id || '0'
+      const variantId = stripGid(item?.variantId) || productId
       return buildAxonItem({
-        item_id: f.id || fallback.id || '0',
+        item_id: productId,
+        item_variant_id: variantId,
         item_name: f.name,
         price: f.price,
         quantity: f.quantity,
         image_url: f.imageUrl,
         item_category_id,
-        item_brand,
+        item_brand: f.itemBrand || item_brand,
       })
     })
   }
@@ -457,8 +467,9 @@ const AXON_CREDIT_CARD_TYPES = [
   'apgp',
   'dcc',
   'nova2pay',
+  'credit_card',
 ]
-const AXON_WALLET_TYPES = ['klarna', 'googlePay', 'applePay', 'paypal']
+const AXON_WALLET_TYPES = ['klarna', 'kl', 'googlePay', 'google_pay', 'applePay', 'apple_pay', 'paypal']
 
 /** Axon add_payment_info 的 payment_type 映射。 */
 export function mapAxonPaymentType(paymentType?: string): 'credit_card' | 'wallet' | 'other' {

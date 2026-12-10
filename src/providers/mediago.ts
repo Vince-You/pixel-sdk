@@ -132,6 +132,16 @@ export function mediago(options: MediaGoProviderOptions): PixelProvider | null {
           return fired ? { status: 'success', platformEvent: 'view_content' } : false
         }
 
+        case 'add_to_cart': {
+          const fired = pushEvent(accounts, 'add_to_cart', {
+            value,
+            currency,
+            importantInTotalConversion: 0,
+            conversionType: MEDIAGO_CONVERSION_TYPE.AddToCart,
+          })
+          return fired ? { status: 'success', platformEvent: 'add_to_cart' } : false
+        }
+
         case 'add_payment_info': {
           const fired = pushEvent(accounts, 'add_payment_info', {
             value,

@@ -620,4 +620,199 @@ const flushedCount = logPayloads.flatMap((b) => b.logs || []).filter((l) => l.pl
 assert.equal(flushedCount, 10, 'flushPixelLogs({ all: true }) 应冲刷全部积压日志')
 console.log('✓ Axon 幂等 / Google 增量 config / 日志全量冲刷均正确')
 
+// ---------- 11. 主题侧全漏斗事件补齐（add_to_cart / search / ROAI product_view） ----------
+sdk.resetDispatcher()
+sdk.resetPixelSdkConfig()
+sdk.configurePixelSdk({ enableLog: false, purchaseSettleMs: 0 })
+
+// 准备干净的各平台捕获队列
+const allRoaiCalls = []
+window.roai = (...args) => allRoaiCalls.push(args)
+window.trackingQueue = []
+
+const allNbCalls = []
+window.nbpix = Object.assign((...args) => allNbCalls.push(args), {
+  queue: [],
+  process: (...args) => {
+    allNbCalls.push(args)
+  },
+})
+window._nbBaseReady = true
+window._nbPixelInitialized = { 'ID-THEME1': true }
+
+await Pixel.init({
+  force: true,
+  lazy: false,
+  integrations: {
+    tikTok: { tikTokPixels: ['CTHEME12345'] },
+    facebook: { facebookPixels: ['fb_theme_1'] },
+    googleAds: { googleAdsGId: 'G-THEME1', googleAdsSendTo: 'AW-111/lbl' },
+    appLovin: { applovinPixelEventKey: 'AX-THEME-1' },
+    newsBreak: { newsBreakPixels: ['ID-THEME1'] },
+    bigo: { bigoPixels: ['BIGO-THEME-1'] },
+    brainX: { roaiPixels: ['ROAI-THEME-1'] },
+    pinterestPixel: { pinterestPixelInput: [{ pinterestPixelAccountId: 'PIN-THEME-1' }] },
+    snapchat: { snapchatPixelId: 'SNAP-THEME-1' },
+    smartNewsPixel: { smartNewsPixelPixelTagId: 'SN-THEME-1' },
+    mediaGoPixel: { mediaGoPixelAdId: 'MG-THEME-1' },
+    mintegralPixel: { isEnableMintegralPixel: true },
+  },
+})
+await sdk.ensureAllProvidersReady()
+
+const beforeFb = window.fbq.queue.length
+const beforeTt = window.ttq.length
+const beforeGtag = window.dataLayer.length
+const beforeAxon = window.axon.operationQueue.length
+const beforePin = window.pintrk.queue.length
+const beforeSnap = window.snaptr.queue.length
+const beforeSn = window.SmartnewsAds.p.queue.length
+const beforeMg = window._megoaa.length
+const beforeMint = window.mintegralPixel.operationQueue.length
+allRoaiCalls.length = 0
+allNbCalls.length = 0
+
+const themeItems = [
+  {
+    productId: 'gid://shopify/Product/8801',
+    variantId: '9901',
+    title: 'Running Shoes',
+    price: 49.9,
+    quantity: 2,
+    imageUrl: 'https://cdn.example.com/shoe.png?v=1',
+    brand: 'OY',
+  },
+]
+
+// 11a. add_to_cart 全平台校验
+await sdk.trackAddToCart({ value: 99.8, currency: 'USD', items: themeItems })
+assert.ok(
+  window.fbq.queue.slice(beforeFb).some((a) => a[0] === 'track' && a[1] === 'AddToCart' && a[2].value === 99.8),
+  'Facebook 应触发 AddToCart',
+)
+assert.ok(
+  Array.from(window.ttq).slice(beforeTt).some((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'AddToCart'),
+  'TikTok 应触发 AddToCart',
+)
+assert.ok(
+  window.dataLayer.slice(beforeGtag).some((a) => a[0] === 'event' && a[1] === 'add_to_cart' && a[2].value === 99.8),
+  'Google 应触发 add_to_cart',
+)
+assert.ok(
+  window.axon.operationQueue.slice(beforeAxon).some((a) => a[0] === 'track' && a[1] === 'add_to_cart' && a[2].items[0].item_id === '8801'),
+  'Axon 应触发 add_to_cart 并带真实 item_id',
+)
+assert.ok(
+  allNbCalls.some((a) => a[0] === 'event' && a[1] === 'add_to_cart' && a[2].nb_value === 99.8),
+  'NewsBreak 应触发 add_to_cart',
+)
+assert.ok(
+  allRoaiCalls.some((a) => a[0] === 'event' && a[1] === 'add_to_cart' && a[2].value === 99.8),
+  'ROAI 应触发 add_to_cart',
+)
+assert.ok(
+  window.pintrk.queue.slice(beforePin).some((a) => a[0] === 'track' && a[1] === 'AddToCart' && a[2].order_quantity === 2),
+  'Pinterest 应触发 AddToCart',
+)
+assert.ok(
+  window.snaptr.queue.slice(beforeSnap).some((a) => a[0] === 'track' && a[1] === 'ADD_CART' && a[2].number_items === 2),
+  'Snapchat 应触发 ADD_CART',
+)
+assert.ok(
+  window.SmartnewsAds.p.queue.slice(beforeSn).some((a) => a[1] === 'AddToCart' && a[2].content_ids?.[0] === '8801'),
+  'SmartNews 应触发 AddToCart',
+)
+assert.ok(
+  window._megoaa.slice(beforeMg).some((a) => a.name === 'add_to_cart' && a.conversionType === 4),
+  'MediaGo 应触发 add_to_cart (conversionType=4)',
+)
+assert.ok(
+  window.mintegralPixel.operationQueue.slice(beforeMint).some((a) => a[0] === 'track' && a[1].type === 'product_add_to_cart'),
+  'Mintegral 应触发 product_add_to_cart',
+)
+
+// 11b. ROAI product_view 校验
+allRoaiCalls.length = 0
+await sdk.trackViewContent({ value: 49.9, currency: 'USD', productId: '8801', items: themeItems })
+assert.ok(
+  allRoaiCalls.some((a) => a[0] === 'event' && a[1] === 'product_view' && a[2].value === 49.9),
+  'ROAI 应触发 product_view',
+)
+
+// 11c. search 全平台校验（含真实商品 results 与空商品不传 results）
+const sFb = window.fbq.queue.length
+const sTt = window.ttq.length
+const sGtag = window.dataLayer.length
+const sAxon = window.axon.operationQueue.length
+const sPin = window.pintrk.queue.length
+const sSnap = window.snaptr.queue.length
+const sSn = window.SmartnewsAds.p.queue.length
+const sMint = window.mintegralPixel.operationQueue.length
+allNbCalls.length = 0
+
+await sdk.trackSearch({ search_string: 'trail boots', items: themeItems })
+const fbSearch = window.fbq.queue.slice(sFb).find((a) => a[0] === 'track' && a[1] === 'Search')
+assert.equal(fbSearch?.[2]?.search_string, 'trail boots', 'Facebook Search 应带 search_string')
+assert.equal(fbSearch?.[2]?.contents, undefined, 'Facebook Search 不应带 contents')
+
+const ttSearch = Array.from(window.ttq).slice(sTt).find((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'Search')
+assert.equal(ttSearch?.[2]?.search_string, 'trail boots', 'TikTok Search 应带 search_string')
+assert.equal(ttSearch?.[2]?.contents, undefined, 'TikTok Search 不应带 contents')
+
+assert.ok(
+  window.dataLayer.slice(sGtag).some((a) => a[0] === 'event' && a[1] === 'search' && a[2].search_term === 'trail boots'),
+  'Google 应触发 search 并带 search_term',
+)
+const axonSearchWithItems = window.axon.operationQueue.slice(sAxon).find((a) => a[0] === 'track' && a[1] === 'search')
+assert.equal(axonSearchWithItems?.[2]?.search_term, 'trail boots', 'Axon search 应带 search_term')
+assert.equal(axonSearchWithItems?.[2]?.results?.[0]?.item_id, '8801', 'Axon search 有真实商品时应带 results')
+
+assert.ok(
+  allNbCalls.some((a) => a[0] === 'event' && a[1] === 'search' && a[2].nb_value === 'trail boots'),
+  'NewsBreak search 应带关键词作为 nb_value',
+)
+assert.ok(
+  window.pintrk.queue.slice(sPin).some((a) => a[0] === 'track' && a[1] === 'search' && a[2].search_query === 'trail boots'),
+  'Pinterest search 应带 search_query',
+)
+assert.ok(
+  window.snaptr.queue.slice(sSnap).some((a) => a[0] === 'track' && a[1] === 'SEARCH' && a[2].search_string === 'trail boots'),
+  'Snapchat SEARCH 应带 search_string',
+)
+assert.ok(
+  window.SmartnewsAds.p.queue.slice(sSn).some((a) => a[1] === 'Search' && a[2].search_string === 'trail boots'),
+  'SmartNews Search 应带 search_string',
+)
+assert.ok(
+  window.mintegralPixel.operationQueue.slice(sMint).some((a) => a[0] === 'track' && a[1].type === 'search' && a[1].data.keywords === 'trail boots'),
+  'Mintegral search 应带 keywords',
+)
+
+// Axon search 无商品时不应带占位 results
+const sAxonEmpty = window.axon.operationQueue.length
+await sdk.trackSearch({ query: 'socks' })
+const axonSearchEmpty = window.axon.operationQueue.slice(sAxonEmpty).find((a) => a[0] === 'track' && a[1] === 'search')
+assert.equal(axonSearchEmpty?.[2]?.search_term, 'socks')
+assert.equal(axonSearchEmpty?.[2]?.results, undefined, 'Axon search 无商品时不应带占位 results')
+console.log('✓ 12 平台主题侧 add_to_cart / search / ROAI product_view 均正确')
+
+// ---------- 12. logSink 自定义日志接收器（桥接 yxTrackingV3 等宿主队列） ----------
+const sinkEntries = []
+logPayloads.length = 0
+sdk.resetPixelLogQueue()
+sdk.resetPixelSdkConfig()
+sdk.configurePixelSdk({
+  enableLog: true,
+  statsApiBase: '',
+  fetch: mockFetch,
+  purchaseSettleMs: 0,
+  logSink: (entry) => sinkEntries.push(entry),
+})
+await sdk.trackSearch({ search_string: 'sink test', skipPlatforms: ['newsbreak'] })
+assert.ok(sinkEntries.length >= 8, '配置 logSink 时所有成功平台应写入自定义接收器')
+assert.equal(logPayloads.length, 0, '配置 logSink 时不应走内置 fetch 批量队列')
+assert.equal(sinkEntries[0].funnelEvent, 'search')
+assert.equal(sinkEntries[0].props?.search_string, 'sink test')
+console.log('✓ logSink 自定义日志接收器正确')
+
 console.log('\n全部冒烟测试通过 ✅')

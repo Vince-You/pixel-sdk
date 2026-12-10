@@ -6,7 +6,12 @@
 import type { PixelProvider, ProviderTrackResult, SmartNewsPFunction } from '../types.js'
 import { debugLog } from '../core/config.js'
 import { isBrowser, joinPixelIds, loadScript, toIdList } from '../core/env.js'
-import { buildSmartNewsContents, roundMoney, sumOrderQuantity } from '../core/normalize.js'
+import {
+  buildSmartNewsContents,
+  resolveSearchQuery,
+  roundMoney,
+  sumOrderQuantity,
+} from '../core/normalize.js'
 
 const SMARTNEWS_SCRIPT_SRC = 'https://cdn.smartnews-ads.com/i/pixel.js'
 
@@ -129,6 +134,30 @@ export function smartnews(options: SmartNewsProviderOptions): PixelProvider | nu
             ...(content_ids.length > 0 ? { content_ids, contents } : {}),
           })
           return fired ? { status: 'success', platformEvent: 'ViewContent' } : false
+        }
+
+        case 'add_to_cart': {
+          const { content_ids, contents } =
+            p.items && p.items.length > 0
+              ? buildSmartNewsContents(p.items)
+              : buildSmartNewsContents(p.productId ? [{ id: p.productId, quantity: 1 }] : [])
+          const fired = fireAllTags(tagIds, 'AddToCart', {
+            currency,
+            value,
+            content_type: 'product',
+            ...(content_ids.length > 0 ? { content_ids, contents } : {}),
+          })
+          return fired ? { status: 'success', platformEvent: 'AddToCart' } : false
+        }
+
+        case 'search': {
+          const fired = fireAllTags(tagIds, 'Search', {
+            currency,
+            value,
+            content_type: 'product',
+            search_string: resolveSearchQuery(p),
+          })
+          return fired ? { status: 'success', platformEvent: 'Search' } : false
         }
 
         case 'add_payment_info': {
