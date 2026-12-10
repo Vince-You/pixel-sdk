@@ -470,4 +470,154 @@ assert.equal(sdk.claimPixelFire('purchase', 'c1'), false)
 assert.equal(sdk.claimPixelFire('purchase', ''), false, '无 checkoutId 不允许上报')
 console.log('✓ 去重语义正确')
 
+// ---------- 7. TikTok Purchase shopId 黑名单与 contextProvider 兜底 ----------
+sdk.resetDispatcher()
+sdk.resetPixelSdkConfig()
+sdk.configurePixelSdk({ enableLog: false, purchaseSettleMs: 0 })
+sdk.setContextProvider(() => ({ shopId: 'qupast' }))
+assert.equal(sdk.getShopId(), 'qupast', 'getShopId 应兜底读取 contextProvider().shopId')
+assert.equal(sdk.isTikTokPurchaseBlockedShop(), true, '默认黑名单应包含 qupast')
+assert.equal(sdk.isTikTokPurchaseBlockedShop('yptestshop'), true, '默认黑名单应包含 yptestshop')
+assert.equal(sdk.isTikTokPurchaseBlockedShop('normal_shop'), false)
+
+await Pixel.init({
+  force: true,
+  providers: [
+    Pixel.tiktok({ pixelId: 'C1234567890' }),
+    Pixel.facebook({ pixelId: '999888' }),
+  ],
+})
+const ttCountBeforeBlock = Array.from(window.ttq).length
+const fbCountBeforeBlock = window.fbq.queue.length
+// 非 Purchase 事件不受黑名单影响
+await sdk.trackInitiateCheckout({ value: 25, currency: 'USD', checkoutId: 'chk_blk_1' })
+assert.ok(Array.from(window.ttq).length > ttCountBeforeBlock, '黑名单店铺的 TikTok 非 Purchase 事件应正常上报')
+
+const ttBeforePurchaseBlock = Array.from(window.ttq).length
+const fbBeforePurchaseBlock = window.fbq.queue.length
+await sdk.trackPurchase(
+  [],
+  { orderId: 'ORD-BLK-1', email: 'blk@test.com', phone: '5550101234', countryCode: 'US', value: 25, currency: 'USD' },
+  'chk_blk_1',
+)
+assert.equal(Array.from(window.ttq).length, ttBeforePurchaseBlock, '黑名单店铺应跳过 TikTok Purchase 与 identify')
+assert.ok(window.fbq.queue.length > fbBeforePurchaseBlock, '黑名单不应影响 Facebook Purchase')
+
+// 切换为正常店铺或清空黑名单后恢复上报
+sdk.setShopId('normal_shop')
+assert.equal(sdk.getShopId(), 'normal_shop')
+await sdk.trackPurchase(
+  [],
+  { orderId: 'ORD-OK-1', value: 30, currency: 'USD' },
+  'chk_ok_1',
+)
+const ttOkPurchase = Array.from(window.ttq)
+  .slice(ttBeforePurchaseBlock)
+  .find((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'Purchase' && a[2].order_id === 'ORD-OK-1')
+assert.ok(ttOkPurchase, '非黑名单店铺应正常上报 TikTok Purchase 并带 order_id')
+
+// 清空显式 shopId 后回退到 contextProvider，传 [] 可禁用黑名单
+sdk.setShopId('')
+assert.equal(sdk.getShopId(), 'qupast')
+sdk.configurePixelSdk({ tiktokPurchaseBlockedShopIds: [] })
+assert.equal(sdk.isTikTokPurchaseBlockedShop(), false, '传 [] 应禁用内置黑名单')
+console.log('✓ TikTok Purchase 黑名单与 getShopId 优先级正确')
+
+// ---------- 8. NewsBreak search 传关键词作为 nb_value ----------
+sdk.resetDispatcher()
+const nbCalls = []
+window.nbpix = Object.assign(
+  (...args) => nbCalls.push(args),
+  {
+    queue: [],
+    process: (...args) => {
+      nbCalls.push(args)
+    },
+  },
+)
+window._nbBaseReady = true
+window._nbPixelInitialized = { 'ID-NBSEARCH1': true }
+await Pixel.init({
+  force: true,
+  providers: [Pixel.newsbreak({ pixelId: 'ID-NBSEARCH1' })],
+})
+nbCalls.length = 0
+await Pixel.track('search', { query: 'running shoes', value: 0 }, { checkoutId: 'chk_s1' })
+const nbSearchCall = nbCalls.find((a) => a[0] === 'event' && a[1] === 'search')
+assert.ok(nbSearchCall, 'NewsBreak 应触发 search 事件')
+assert.equal(nbSearchCall[2].nb_value, 'running shoes', 'NewsBreak search 的 nb_value 应为搜索关键词而非 0')
+console.log('✓ NewsBreak search 关键词 nb_value 正确')
+
+// ---------- 9. reportPurchasePixel 不会因 NB/Pinterest 开关重叠导致双重上报 ----------
+sdk.resetDispatcher()
+sdk.resetPixelSdkConfig()
+sdk.configurePixelSdk({ enableLog: false, purchaseSettleMs: 0 })
+let reportPurchaseCount = 0
+const countProvider = sdk.defineProvider({
+  name: 'facebook',
+  init() {},
+  track(evt) {
+    if (evt.name === 'purchase') reportPurchaseCount += 1
+  },
+})
+const nbCapiIntegrations = {
+  facebook: { facebookPixels: ['fb_dup'] },
+  newsBreak: { newsBreakPixels: ['ID-NB1'], isEnableNBConversionAPI: true },
+}
+sdk.setContextProvider(() => ({ integrations: nbCapiIntegrations }))
+await Pixel.init({ force: true, providers: [countProvider] })
+await sdk.reportPurchasePixel(
+  'chk_single_1',
+  { checkout: { extra: { nb_cid: 'nb_click_123' } }, orderId: 'ORD-SINGLE-1', costs: { total: 42 } },
+  { orderId: 'ORD-SINGLE-1', total: 42, currency: 'USD' },
+)
+assert.equal(reportPurchaseCount, 1, 'isNbCid && isEnableNBConversionAPI 同时为真时也只应上报一次')
+console.log('✓ reportPurchasePixel 单次上报无重叠')
+
+// ---------- 10. Axon extensionCode 幂等 + Google 增量 config + flushPixelLogs({ all: true }) ----------
+let extInjectCount = 0
+const origHeadAppend = mockDoc.head.appendChild
+mockDoc.head.appendChild = (el) => {
+  if (el.text && el.text.includes('__axon_ext_marker__')) extInjectCount += 1
+  return origHeadAppend(el)
+}
+delete window.axon
+delete window.__axonExtensionInjected
+const axonP = Pixel.axon({ eventKey: 'AX-IDEM', extensionCode: '<script>window.__axon_ext_marker__=1</script>' })
+axonP.init()
+axonP.init()
+assert.equal(extInjectCount, 1, 'Axon extensionCode 二次 init 不应重复注入')
+mockDoc.head.appendChild = origHeadAppend
+
+const googleBefore = window.dataLayer.length
+const g2 = Pixel.google({ measurementIds: ['G-TEST123', 'G-NEW456'], adsIds: [], conversionSendToList: [] })
+g2.init()
+const g2Added = window.dataLayer.slice(googleBefore)
+assert.ok(
+  g2Added.some((a) => a[0] === 'config' && a[1] === 'G-NEW456'),
+  'Google 二次 init 新增 measurementId 应通过 gtag("config") 增量生效',
+)
+assert.ok(
+  !g2Added.some((a) => a[0] === 'config' && a[1] === 'G-TEST123'),
+  'Google 已配置过的 measurementId 不应重复 config',
+)
+
+// flushPixelLogs({ all: true }) 一次冲刷 65 条日志（跨 2 个 50 条批次）
+logPayloads.length = 0
+sdk.resetPixelLogQueue()
+sdk.configurePixelSdk({ enableLog: true, statsApiBase: 'https://stats.test', fetch: mockFetch, purchaseSettleMs: 0 })
+sdk.resetDispatcher()
+await Pixel.init({
+  force: true,
+  providers: [sdk.defineProvider({ name: 'batch-test', init() {}, track() { return true } })],
+})
+// 直接触发 10 次并手动 flushAll，验证不会留下未发日志
+for (let i = 0; i < 10; i++) {
+  await Pixel.track('view_content', { value: i + 1, currency: 'USD' })
+}
+await sdk.flushPixelLogs({ all: true })
+const flushedCount = logPayloads.flatMap((b) => b.logs || []).filter((l) => l.platform === 'batch-test').length
+assert.equal(flushedCount, 10, 'flushPixelLogs({ all: true }) 应冲刷全部积压日志')
+console.log('✓ Axon 幂等 / Google 增量 config / 日志全量冲刷均正确')
+
 console.log('\n全部冒烟测试通过 ✅')

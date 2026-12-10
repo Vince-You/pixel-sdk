@@ -34,8 +34,14 @@ const NB_ID_KEYS = ['nb_cid', 'nb_aid', 'nb_fid'] as const
 const UTM_KEYS = ['utm_source', 'utm_medium', 'utm_term', 'utm_content', 'utm_campaign'] as const
 
 let pixelV2Hooked = false
+let nbScriptLoadFailed = false
 let pendingCompletePayment: { params: Record<string, string>; at: number } | null = null
 const completePaymentWaiters: Array<(params: Record<string, string>) => void> = []
+
+/** 内置通用事件映射（对齐 Checkout-v2 主题端与标准事件）。 */
+const GENERIC_EVENT_MAP: Record<string, string> = {
+  add_to_cart: 'add_to_cart',
+}
 
 export interface NewsBreakProviderOptions {
   /** NewsBreak Pixel ID（支持单值或数组；默认取首个有效 ID） */
@@ -473,7 +479,7 @@ export function isNewsBreakProcessReady(handle?: NbpixFunction | null): boolean 
   )
 }
 
-/** 等待 NewsBreak SDK 进入可上报状态；超时返回 null。 */
+/** 等待 NewsBreak SDK 进入可上报状态；超时或脚本已加载失败时返回 null。 */
 export async function waitForNewsBreakReady(
   timeoutMs = PROCESS_WAIT_MS + BASE_READY_WAIT_MS,
 ): Promise<NbpixFunction | null> {
@@ -484,6 +490,7 @@ export async function waitForNewsBreakReady(
       if (!nbpix?.queue || nbpix.queue.length === 0) markNewsBreakBaseReady()
     }
     if (isNewsBreakProcessReady(nbpix)) return nbpix
+    if (nbScriptLoadFailed && !hasNewsBreakProcess(nbpix)) return null
     await sleep(100)
   }
   return isNewsBreakProcessReady() ? getNewsBreakPixel() : null
@@ -522,6 +529,7 @@ export async function trackNewsBreakEvent(
 
 async function loadNewsBreakScript(validIds: string[]): Promise<void> {
   if (!isBrowser()) return
+  nbScriptLoadFailed = false
   const nbpix = installOfficialStub()
   addPreconnect()
   installNewsBreakPixelV2Capture()
@@ -600,6 +608,7 @@ async function loadNewsBreakScript(validIds: string[]): Promise<void> {
 
     script.onerror = (error) => {
       clearTimeout(timeout)
+      nbScriptLoadFailed = true
       console.warn('NewsBreak Pixel script load failed:', error)
       script.parentNode?.removeChild(script)
       finish(null)
@@ -621,7 +630,7 @@ export function newsbreak(options: NewsBreakProviderOptions): PixelProvider | nu
   const selected = selectNewsBreakPixelIds(validIds)
   if (!selected.length) return null
 
-  const customMap = options.eventMap ?? {}
+  const customMap = { ...GENERIC_EVENT_MAP, ...(options.eventMap ?? {}) }
 
   async function fireSimpleEvent(
     eventName: string,
@@ -731,14 +740,25 @@ export function newsbreak(options: NewsBreakProviderOptions): PixelProvider | nu
           }
         }
 
+        case 'search': {
+          // 同步 Checkout-v2：search 的 nb_value 传搜索关键词，金额 0 不会被记成一次搜索
+          const keyword = String(p.query ?? p.search_string ?? '').trim()
+          await waitForNewsBreakReady()
+          const searchPayload: Record<string, unknown> = {
+            ...(keyword ? { nb_value: keyword } : {}),
+            ...(event.checkoutId ? { event_id: event.checkoutId } : {}),
+          }
+          return fireSimpleEvent(customMap.search || 'search', searchPayload)
+        }
+
         default: {
           const mapped = customMap[event.name]
           if (!mapped) return false
           await waitForNewsBreakReady()
-          return fireSimpleEvent(
-            mapped,
-            p.value != null ? { nb_value: value } : {},
-          )
+          return fireSimpleEvent(mapped, {
+            ...(p.value != null ? { nb_value: value } : {}),
+            ...(event.checkoutId ? { event_id: event.checkoutId } : {}),
+          })
         }
       }
     },

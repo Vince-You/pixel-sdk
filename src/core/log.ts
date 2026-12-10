@@ -3,7 +3,7 @@
  * 批量队列 + keepalive + HMAC 签名，pagehide / visibilitychange 时自动冲刷。
  */
 import type { PixelLogInput } from '../types.js'
-import { canSign, getPixelSdkConfig, getShopId, readContext } from './config.js'
+import { canSign, debugLog, getPixelSdkConfig, getShopId, readContext } from './config.js'
 import { isBrowser } from './env.js'
 import {
   ensureSessionId,
@@ -141,8 +141,12 @@ async function sendBatch(logs: QueuedPixelLog[]): Promise<boolean> {
       keepalive: true,
       credentials: 'omit',
     })
+    if (!res?.ok) {
+      debugLog('pixels/log batch rejected:', res?.status)
+    }
     return Boolean(res?.ok)
-  } catch {
+  } catch (err) {
+    debugLog('pixels/log batch network error:', err)
     return false
   }
 }
@@ -155,8 +159,20 @@ function scheduleFlush(delay = 600): void {
   }, delay)
 }
 
-export async function flushPixelLogs(): Promise<void> {
+export async function flushPixelLogs(options?: { all?: boolean }): Promise<void> {
   if (!queue.length) return
+  if (options?.all) {
+    if (flushTimer) {
+      clearTimeout(flushTimer)
+      flushTimer = null
+    }
+    const batches: QueuedPixelLog[][] = []
+    while (queue.length > 0) {
+      batches.push(queue.splice(0, 50))
+    }
+    await Promise.all(batches.map((batch) => sendBatch(batch)))
+    return
+  }
   const batch = queue.splice(0, 50)
   await sendBatch(batch)
   if (queue.length) scheduleFlush(150)
@@ -199,10 +215,10 @@ export function installPixelLogFlushListeners(): void {
   if (listenersInstalled || !isBrowser()) return
   listenersInstalled = true
   window.addEventListener('pagehide', () => {
-    void flushPixelLogs()
+    void flushPixelLogs({ all: true })
   })
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') void flushPixelLogs()
+    if (document.visibilityState === 'hidden') void flushPixelLogs({ all: true })
   })
 }
 

@@ -13,8 +13,10 @@
  */
 
 import {
+  DEFAULT_TIKTOK_PURCHASE_BLOCKED_SHOP_IDS,
   configurePixelSdk,
   getPixelSdkConfig,
+  getShopId,
   resetPixelSdkConfig,
   setContextProvider,
   setShopId,
@@ -71,6 +73,7 @@ import {
   createProvidersFromIntegrations,
   facebook,
   google,
+  isTikTokPurchaseBlockedShop,
   mediago,
   mintegral,
   newsbreak,
@@ -125,10 +128,12 @@ export {
 
 /* ---------- SDK 配置、日志与去重 ---------- */
 export {
+  DEFAULT_TIKTOK_PURCHASE_BLOCKED_SHOP_IDS,
   configurePixelSdk,
   getPixelSdkConfig,
   resetPixelSdkConfig,
   setShopId,
+  getShopId,
   setContextProvider,
   flushPixelLogs,
   resetPixelLogQueue,
@@ -153,6 +158,7 @@ export {
 export {
   facebook,
   tiktok,
+  isTikTokPurchaseBlockedShop,
   newsbreak,
   bigo,
   smartnews,

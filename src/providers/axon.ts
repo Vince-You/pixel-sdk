@@ -149,14 +149,19 @@ export function axon(options: AxonProviderOptions): PixelProvider | null {
         return
       }
 
-      const extensionJs = normalizeInlineScriptCode(options.extensionCode)
-      if (extensionJs) {
-        const extScript = document.createElement('script')
-        extScript.type = 'text/javascript'
-        extScript.text = extensionJs
-        appendScript(extScript)
-      } else if (options.extensionCode?.trim()) {
-        console.warn('[pixel-sdk] Axon extensionCode looks like HTML without extractable <script>; skipped')
+      if (!window.__axonExtensionInjected) {
+        const extensionJs = normalizeInlineScriptCode(options.extensionCode)
+        if (extensionJs) {
+          const extScript = document.createElement('script')
+          extScript.type = 'text/javascript'
+          extScript.text = extensionJs
+          appendScript(extScript)
+          window.__axonExtensionInjected = true
+        } else if (options.extensionCode?.trim()) {
+          console.warn(
+            '[pixel-sdk] Axon extensionCode looks like HTML without extractable <script>; skipped',
+          )
+        }
       }
 
       ensureAxonStub(eventKey)

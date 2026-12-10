@@ -1039,9 +1039,13 @@
           </label>
           <label class="field">
             Shop ID
-            <input type="text" class="input mono" id="cfg-shop-id" value="shop_demo_001" />
+            <input type="text" class="input mono" id="cfg-shop-id" value="shop_demo_001" placeholder="例: shop_demo_001 / qupast" />
           </label>
         </div>
+        <label class="field">
+          TikTok Purchase 黑名单 Shop ID（逗号分隔，命中时仅跳过 TikTok Purchase）
+          <input type="text" class="input mono" id="cfg-tt-blocked-shops" value="qupast, yptestshop" placeholder="留空表示禁用黑名单" />
+        </label>
         <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--text-2);cursor:pointer;">
           <input type="checkbox" id="cfg-enable-log" checked /> 启用本地 pixels/log 日志上报
         </label>
@@ -1128,6 +1132,7 @@
   <script type="module">
     import Pixel, {
       VERSION,
+      DEFAULT_TIKTOK_PURCHASE_BLOCKED_SHOP_IDS,
       initPixels,
       track,
       consent,
@@ -1136,6 +1141,7 @@
       flushPixelLogs,
       getRegisteredProviders,
       hasPixelFired,
+      isTikTokPurchaseBlockedShop,
       pixelDedupeScopeId,
       resetDispatcher,
       resetPageViewTracked,
@@ -1196,6 +1202,7 @@
     const query = new URLSearchParams(location.search)
     $('sdk-version').textContent = `v${VERSION}`
     $('integrations-json').value = JSON.stringify(SAMPLE_INTEGRATIONS, null, 2)
+    $('cfg-tt-blocked-shops').value = DEFAULT_TIKTOK_PURCHASE_BLOCKED_SHOP_IDS.join(', ')
     if (query.get('consent')) $('cfg-consent').value = query.get('consent')
 
     /* ---------- 工具 ---------- */
@@ -1275,6 +1282,7 @@
           tab: currentConfigTab,
           consent: $('cfg-consent').value,
           shopId: $('cfg-shop-id').value,
+          ttBlockedShops: $('cfg-tt-blocked-shops').value,
           enableLog: $('cfg-enable-log').checked,
           integrationsJson: $('integrations-json').value,
           platforms,
@@ -1291,6 +1299,7 @@
 
       if (saved.consent && !query.get('consent')) $('cfg-consent').value = saved.consent
       if (saved.shopId) $('cfg-shop-id').value = saved.shopId
+      if (typeof saved.ttBlockedShops === 'string') $('cfg-tt-blocked-shops').value = saved.ttBlockedShops
       if (typeof saved.enableLog === 'boolean') $('cfg-enable-log').checked = saved.enableLog
       if (saved.integrationsJson) $('integrations-json').value = saved.integrationsJson
 
@@ -1439,6 +1448,10 @@
       const consentMode = $('cfg-consent').value
       const shopId = $('cfg-shop-id').value.trim()
       const enableLog = $('cfg-enable-log').checked
+      const tiktokPurchaseBlockedShopIds = ($('cfg-tt-blocked-shops').value || '')
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean)
 
       const sdkOptions = {
         statsApiBase: location.origin,
@@ -1448,6 +1461,7 @@
         shopId,
         debug: true,
         purchaseSettleMs: 0,
+        tiktokPurchaseBlockedShopIds,
       }
 
       const contextProvider = () => {
@@ -1512,12 +1526,14 @@
       $('btn-copy-session').dataset.full = sid
 
       const active = getRegisteredProviders().filter((p) => p.name !== 'mock-observer')
+      const ttBlocked = isTikTokPurchaseBlockedShop()
       $('sidebar-platform-tags').innerHTML = active.length
         ? active
             .map((p) => {
               const color = COLOR_MAP[p.name] || '#64748b'
               const label = PLATFORM_META.find((m) => m.key === p.name)?.label || p.name
-              return `<span class="mini-tag"><span class="dot" style="background:${color};"></span>${escapeHtml(label)}</span>`
+              const suffix = p.name === 'tiktok' && ttBlocked ? ' (Purchase拦截)' : ''
+              return `<span class="mini-tag"><span class="dot" style="background:${color};"></span>${escapeHtml(label + suffix)}</span>`
             })
             .join('')
         : '<span style="font-size:12px;color:var(--muted);">仅本地 Mock（点击开启真实平台）</span>'

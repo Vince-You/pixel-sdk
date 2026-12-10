@@ -22,11 +22,12 @@ import { pinterest, updatePinterestUserData, type PinterestProviderOptions } fro
 import { roai, type RoaiProviderOptions } from './roai.js'
 import { smartnews, type SmartNewsProviderOptions } from './smartnews.js'
 import { snapchat, updateSnapchatUserData, type SnapchatProviderOptions } from './snapchat.js'
-import { tiktok, type TikTokProviderOptions } from './tiktok.js'
+import { isTikTokPurchaseBlockedShop, tiktok, type TikTokProviderOptions } from './tiktok.js'
 
 export {
   facebook,
   tiktok,
+  isTikTokPurchaseBlockedShop,
   newsbreak,
   bigo,
   smartnews,

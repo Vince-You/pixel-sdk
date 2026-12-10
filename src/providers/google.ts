@@ -9,7 +9,7 @@ import type {
   ProviderTrackResult,
 } from '../types.js'
 import { debugLog } from '../core/config.js'
-import { isBrowser, joinPixelIds } from '../core/env.js'
+import { isBrowser, joinPixelIds, loadScript } from '../core/env.js'
 import { hasGoogleGtagConfig, resolveGoogleGtagConfig } from '../core/integrations.js'
 import { buildGtagItems, roundMoney, stripGid } from '../core/normalize.js'
 
@@ -53,19 +53,32 @@ function injectInlineGtagScript(config: GoogleGtagConfig): GtagFunction {
   const head = document.head || document.getElementsByTagName('head')[0]
   if (!head) throw new Error('document.head not found')
 
-  const content = buildInlineGtagScriptContent(config)
-  let inline = document.getElementById(GTAG_INLINE_SCRIPT_ID)
+  const configured = window.__googleConfiguredIds ?? (window.__googleConfiguredIds = new Set())
+  const existingInline = document.getElementById(GTAG_INLINE_SCRIPT_ID)
 
-  if (inline) {
-    inline.textContent = content
-  } else {
-    inline = document.createElement('script')
+  if (!existingInline) {
+    const inline = document.createElement('script')
     inline.id = GTAG_INLINE_SCRIPT_ID
-    inline.textContent = content
+    inline.textContent = buildInlineGtagScriptContent(config)
     head.appendChild(inline)
+    config.measurementIds.forEach((id) => configured.add(id))
+    config.adsIds.forEach((id) => configured.add(id))
+    return ensureDataLayer()
   }
 
-  return ensureDataLayer()
+  // 内联脚本已注入过：对新增的 measurementId / adsId 通过 gtag('config', ...) 增量生效
+  const gtag = ensureDataLayer()
+  for (const measurementId of config.measurementIds) {
+    if (configured.has(measurementId)) continue
+    gtag('config', measurementId)
+    configured.add(measurementId)
+  }
+  for (const adsId of config.adsIds) {
+    if (configured.has(adsId)) continue
+    gtag('config', adsId, { allow_enhanced_conversions: true })
+    configured.add(adsId)
+  }
+  return gtag
 }
 
 /** 设置增强型转化 user_data（email / phone）。 */
@@ -85,7 +98,7 @@ export function setGoogleGtagUserData(params: { email?: string; phone?: string }
   }
 }
 
-async function loadGoogleGtag(normalized: GoogleGtagConfig): Promise<void> {
+function loadGoogleGtag(normalized: GoogleGtagConfig): void {
   if (!isBrowser()) return
   if (normalized.measurementIds.length === 0 && normalized.adsIds.length === 0) return
 
@@ -96,19 +109,13 @@ async function loadGoogleGtag(normalized: GoogleGtagConfig): Promise<void> {
   window.__googleGtagConfig = normalized
 
   const loadId = normalized.measurementIds[0] || normalized.adsIds[0]
-  if (document.getElementById(GTAG_SCRIPT_ID)) return
-
-  await new Promise<void>((resolve) => {
-    const script = document.createElement('script')
-    script.id = GTAG_SCRIPT_ID
-    script.async = true
-    script.src = `https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(loadId)}`
-    script.onload = () => resolve()
-    script.onerror = (err) => {
-      console.error('[Google gtag] gtag.js 加载失败:', err)
-      resolve()
-    }
-    head.appendChild(script)
+  // gtag / dataLayer 队列已同步就绪，外部 gtag.js 非阻塞加载，避免网络慢或被拦截时卡住事件派发
+  loadScript(`https://www.googletagmanager.com/gtag/js?id=${encodeURIComponent(loadId)}`, {
+    id: GTAG_SCRIPT_ID,
+    insertBeforeFirst: false,
+    onError: (err) => {
+      console.warn('[pixel-sdk] Google gtag.js 加载失败:', err)
+    },
   })
 }
 

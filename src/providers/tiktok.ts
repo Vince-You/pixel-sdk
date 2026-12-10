@@ -9,6 +9,7 @@ import type {
   TtqGlobal,
   TtqInstance,
 } from '../types.js'
+import { debugLog, getPixelSdkConfig, getShopId } from '../core/config.js'
 import { isBrowser, joinPixelIds, loadScript, toIdList } from '../core/env.js'
 import {
   buildContents,
@@ -61,6 +62,26 @@ export interface TikTokProviderOptions {
   eventMap?: Record<string, string>
   /** 是否转发未映射的自定义事件，默认 false */
   forwardCustom?: boolean
+  /**
+   * 禁止前端上报 TikTok Purchase 的 shop.id 黑名单（可选，覆盖 SDK 级默认配置）。
+   * 传 [] 可显式禁用黑名单。
+   */
+  purchaseBlockedShopIds?: string[]
+}
+
+/**
+ * 判断指定店铺（默认读取当前 getShopId()）是否命中 TikTok Purchase 黑名单。
+ * 命中的店铺仅跳过前端 TikTok Purchase 上报，其他事件与其他平台不受影响。
+ */
+export function isTikTokPurchaseBlockedShop(
+  shopId?: string,
+  blockedShopIds?: readonly string[],
+): boolean {
+  const currentShopId = String(shopId ?? getShopId() ?? '').trim()
+  if (!currentShopId) return false
+  const list = blockedShopIds ?? getPixelSdkConfig().tiktokPurchaseBlockedShopIds
+  if (!Array.isArray(list) || list.length === 0) return false
+  return list.some((blocked) => String(blocked ?? '').trim() === currentShopId)
 }
 
 function attachDeferMethods(target: TtqInstance): void {
@@ -182,7 +203,14 @@ function toGenericParams(event: PixelDispatchEvent): Record<string, unknown> {
 
 /** 创建 TikTok Pixel Provider。 */
 export function tiktok(options: TikTokProviderOptions): PixelProvider | null {
-  const ids = toIdList(options?.pixelId).filter((id) => TIKTOK_ID_PATTERN.test(id))
+  const rawIds = toIdList(options?.pixelId)
+  const ids = rawIds.filter((id) => TIKTOK_ID_PATTERN.test(id))
+  if (rawIds.length > ids.length) {
+    debugLog(
+      'TikTok ignored invalid pixel IDs:',
+      rawIds.filter((id) => !TIKTOK_ID_PATTERN.test(id)),
+    )
+  }
   if (!ids.length) return null
 
   const customMap = { ...GENERIC_EVENT_MAP, ...options.eventMap }
@@ -279,6 +307,16 @@ export function tiktok(options: TikTokProviderOptions): PixelProvider | null {
         }
 
         case 'purchase': {
+          const purchaseEvent = options.eventMap?.purchase ?? 'Purchase'
+          if (isTikTokPurchaseBlockedShop(undefined, options.purchaseBlockedShopIds)) {
+            debugLog('TikTok Purchase blocked by shopId blacklist, skipped:', getShopId())
+            return {
+              status: 'skipped',
+              platformEvent: purchaseEvent,
+              reason: 'shop_blocked',
+            }
+          }
+
           const email = p.email?.trim().toLowerCase() || ''
           const phoneNumber = normalizePhoneE164(p.phone, p.countryCode)
           if (email || phoneNumber) {
@@ -296,7 +334,6 @@ export function tiktok(options: TikTokProviderOptions): PixelProvider | null {
             })
           }
 
-          const purchaseEvent = options.eventMap?.purchase ?? 'Purchase'
           const sourceItems = resolveLineItems(p.items)
           list.forEach((t) =>
             t.track(
@@ -307,6 +344,7 @@ export function tiktok(options: TikTokProviderOptions): PixelProvider | null {
                 content_type: 'product_group',
                 value,
                 currency,
+                ...(orderId ? { order_id: orderId } : {}),
               },
               { event_id: event.checkoutId || event.eventId },
             ),

@@ -9,6 +9,7 @@ import { roundMoney } from '../core/normalize.js'
 
 const ROAI_SCRIPT_SRC = 'https://cdn.roaitech.ai/dsp-sdk/js/BrainX-latest.min.js'
 const ROAI_FALLBACK_ENDPOINT = 'https://tracking.roaitech.ai/api/exp/log'
+const ROAI_LOAD_TIMEOUT_MS = 5000
 
 export interface RoaiProviderOptions {
   /** 单个或多个 ROAI Measurement ID */
@@ -76,17 +77,27 @@ async function loadRoaiScript(measurementIds: string[]): Promise<void> {
   window.trackingQueue = window.trackingQueue || []
   window.__roaiMeasurementIds = measurementIds
 
-  await new Promise<void>((resolve, reject) => {
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const finish = () => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      if (typeof window.roai !== 'function') {
+        installFallbackRoai(measurementIds)
+      }
+      resolve()
+    }
+    const timer = setTimeout(() => {
+      debugLog('ROAI Pixel script load timeout, installing fallback')
+      finish()
+    }, ROAI_LOAD_TIMEOUT_MS)
+
     loadScript(ROAI_SCRIPT_SRC, {
-      onLoad: () => {
-        if (typeof window.roai !== 'function') {
-          installFallbackRoai(measurementIds)
-        }
-        resolve()
-      },
+      onLoad: finish,
       onError: (err) => {
-        console.error('[pixel-sdk] Failed to load ROAI Pixel script:', err)
-        reject(err)
+        console.warn('[pixel-sdk] Failed to load ROAI Pixel script, falling back:', err)
+        finish()
       },
     })
   })

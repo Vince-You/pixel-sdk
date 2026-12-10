@@ -81,7 +81,7 @@ export async function initPixels(options: InitPixelsOptions = {}): Promise<void>
   if (!isBrowser()) return
 
   if (options.sdk) configurePixelSdk(options.sdk)
-  if (options.shopId) setShopId(options.shopId)
+  if (options.shopId !== undefined) setShopId(options.shopId)
   if (options.contextProvider) setContextProvider(options.contextProvider)
 
   setAttributionReader(readNewsBreakAttribution)
@@ -422,11 +422,10 @@ export async function reportPurchasePixel(
     const enableNbPostback = Boolean(integrations.isEnableNBConversionAPI)
     const enablePinterestBackend = Boolean(integrations.isEnablePinterestBackendConversion)
 
-    if ((isNbCid || isEpik) && !isSandbox) {
-      await trackPurchaseComplete([], checkoutId, responseData, orderDetails)
-    }
+    const canReportWithBackendSkips =
+      (!isNbCid || (enableNbPostback && isNbCid)) && (!isEpik || enablePinterestBackend)
 
-    if ((!isNbCid || (enableNbPostback && isNbCid)) && (!isEpik || enablePinterestBackend)) {
+    if (canReportWithBackendSkips) {
       const skipPlatforms: string[] = [
         ...(integrations.isEnableBigoBackendReport ? ['bigo'] : []),
         ...(integrations.isEnableSmartNewsBackendConversion ? ['smartnews'] : []),
@@ -434,6 +433,9 @@ export async function reportPurchasePixel(
         ...(integrations.isEnableSnapchatBackendReport ? ['snapchat'] : []),
       ]
       await trackPurchaseComplete(skipPlatforms, checkoutId, responseData, orderDetails)
+    } else if ((isNbCid || isEpik) && !isSandbox) {
+      // NewsBreak / Pinterest 广告流量且未开启对应后端回传时，走前端全量上报
+      await trackPurchaseComplete([], checkoutId, responseData, orderDetails)
     }
   } catch (error) {
     console.warn('[pixel-sdk] reportPurchasePixel failed, falling back to all platforms:', error)

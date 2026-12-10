@@ -110,8 +110,11 @@ await initPixels({
     app: 'checkout-svelte',
     env: 'pro',
     enableLog: import.meta.env.MODE === 'production',
+    // 可选：覆盖禁止前端上报 TikTok Purchase 的 shopId 黑名单（默认 ['qupast', 'yptestshop']，传 [] 禁用）
+    tiktokPurchaseBlockedShopIds: ['qupast', 'yptestshop'],
   },
   contextProvider: () => ({
+    shopId: shop.get().id,
     checkoutId: checkout.get().checkoutId,
     orderId: checkout.get().orderId,
     contact: checkout.get().contact,
@@ -153,7 +156,7 @@ await Pixel.init({ providers: [myPlatform] })
 
 | 平台 | `page_view` | `begin_checkout` | `product_view` | `add_payment_info` | `place_an_order` | `purchase` |
 | --- | --- | --- | --- | --- | --- | --- |
-| TikTok | ✅ (`Pageview`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `identify`) |
+| TikTok | ✅ (`Pageview`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `order_id` + `identify`，支持店铺黑名单) |
 | Facebook | ✅ (`PageView`) | ✅ (`InitiateCheckout`) | ✅ (`ViewContent`) | ✅ (`AddPaymentInfo`) | ✅ (兜底 `InitiateCheckout`) | ✅ (`Purchase`) |
 | NewsBreak | ✅ (`pageload`) | ✅ (`initiate_checkout`) | ✅ (`view_content`) | ✅ (`add_payment_info` + `place_an_order`) | — | ✅ (`complete_payment` + `pixelv2`) |
 | Bigo | ✅ (`PageView`) | — | — | — | — | ✅ (`ec_purchase`) |
@@ -166,4 +169,4 @@ await Pixel.init({ providers: [myPlatform] })
 | Snapchat | ✅ (`PAGE_VIEW`) | ✅ (`START_CHECKOUT`) | ✅ (`VIEW_CONTENT`) | ✅ (`ADD_BILLING`) | — | ✅ (`PURCHASE`) |
 | Mintegral | ✅ (`page_view`) | ✅ (`begin_checkout`) | ✅ (`product_view`) | ✅ (`add_payment_info`) | — | ✅ (`purchase`) |
 
-> 别名兼容：`track('pageview')` 等价于 `page_view`、`track('initiate_checkout')` 等价于 `begin_checkout`、`track('view_content')` 等价于 `product_view`。
+> 别名兼容：`track('pageview')` 等价于 `page_view`、`track('initiate_checkout')` 等价于 `begin_checkout`、`track('view_content')` 等价于 `product_view`。同时支持 `search`（NewsBreak 自动以搜索关键词作为 `nb_value`）、`add_to_cart` 等通用标准事件。

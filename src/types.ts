@@ -109,10 +109,18 @@ export interface PixelSdkConfig {
   debug?: boolean
   /** Purchase 派发完成后的短暂缓冲等待（ms），用于跳转前留出请求发出窗口 */
   purchaseSettleMs?: number
+  /**
+   * 禁止前端上报 TikTok Purchase 的店铺 ID 黑名单（仅跳过 TikTok Purchase，
+   * 不影响 TikTok 其他事件与其他广告平台）。默认内置 ['qupast', 'yptestshop']，
+   * 传 [] 可禁用内置黑名单。
+   */
+  tiktokPurchaseBlockedShopIds?: string[]
 }
 
 /** 宿主通过 contextProvider 注入的结账上下文。 */
 export interface PixelContext {
+  /** 当前店铺 ID（getShopId() 兜底读取，对齐 Checkout-v2 的 shop.get().id） */
+  shopId?: string
   checkoutId?: string
   orderId?: string
   contact?: { email?: string; phone?: string }
@@ -360,6 +368,9 @@ export interface PurchaseOrderLike {
   [key: string]: unknown
 }
 
+/** pixels/log 状态枚举。 */
+export type PixelLogStatus = 'success' | 'skipped' | 'failed' | 'sdk_missing' | 'no_config'
+
 /** pixels/log 单条日志入参。 */
 export interface PixelLogInput {
   ingestionId?: string
@@ -367,7 +378,7 @@ export interface PixelLogInput {
   pixelId?: string | null
   funnelEvent: string
   platformEvent?: string | null
-  status: 'success' | 'failed' | 'sdk_missing' | 'no_config'
+  status: PixelLogStatus
   reason?: string | null
   eventId?: string | null
   pageUrl?: string
@@ -501,6 +512,7 @@ declare global {
 
     axon?: AxonGlobalFunction
     AXON_EVENT_KEY?: string
+    __axonExtensionInjected?: boolean
 
     pintrk?: PintrkFunction
     _pinterestPixelLoaded?: boolean
@@ -516,5 +528,6 @@ declare global {
     dataLayer?: unknown[]
     gtag?: GtagFunction
     __googleGtagConfig?: GoogleGtagConfig
+    __googleConfiguredIds?: Set<string>
   }
 }

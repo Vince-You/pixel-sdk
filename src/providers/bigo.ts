@@ -26,22 +26,19 @@ function setupBge(): BgeFunction {
   return window.bge
 }
 
-function loadBigoEventsScript(dm: string, pixelId: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (!dm) {
-      resolve()
-      return
-    }
-    storageSet(typeof localStorage !== 'undefined' ? localStorage : null, 'pixel_storage_dm', dm)
+function loadBigoEventsScript(dm: string, pixelId: string): void {
+  if (!dm) return
+  storageSet(typeof localStorage !== 'undefined' ? localStorage : null, 'pixel_storage_dm', dm)
 
-    const script = document.createElement('script')
-    script.src = `https://${dm}/ad/events.js?pixel_id=${encodeURIComponent(pixelId)}`
-    script.async = true
-    script.setAttribute('data-pixel-script-dm', dm)
-    script.onload = () => resolve()
-    script.onerror = (error) => reject(error)
-    appendScript(script)
-  })
+  const script = document.createElement('script')
+  script.src = `https://${dm}/ad/events.js?pixel_id=${encodeURIComponent(pixelId)}`
+  script.async = true
+  script.setAttribute('data-pixel-script-dm', dm)
+  script.onload = () => debugLog(`Bigo Pixel loaded: ${pixelId}`)
+  script.onerror = (error) => {
+    console.warn(`[pixel-sdk] Bigo Pixel script load failed (${pixelId}):`, error)
+  }
+  appendScript(script)
 }
 
 /** 创建 Bigo Pixel Provider。 */
@@ -55,7 +52,7 @@ export function bigo(options: BigoProviderOptions): PixelProvider | null {
     name: 'bigo',
     pixelIdForLog: joinPixelIds(ids),
 
-    async init() {
+    init() {
       if (!isBrowser()) return
       const bge = setupBge()
       const loaded = window.__bigoLoadedPixelIds ?? (window.__bigoLoadedPixelIds = new Set())
@@ -65,11 +62,8 @@ export function bigo(options: BigoProviderOptions): PixelProvider | null {
       for (const pixelId of newIds) {
         bge('init', pixelId)
         loaded.add(pixelId)
-      }
-
-      if (newIds.length > 0) {
-        await Promise.all(newIds.map((pixelId) => loadBigoEventsScript(domain, pixelId)))
-        debugLog(`Bigo Pixel loaded: ${newIds.join(', ')}`)
+        // bgdataLayer 队列已同步就绪，外部脚本非阻塞加载，避免网络异常阻塞其他平台派发
+        loadBigoEventsScript(domain, pixelId)
       }
     },
 
