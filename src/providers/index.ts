@@ -73,7 +73,12 @@ export function createProvidersFromIntegrations(flat: FlatShopIntegrations): Pix
   const googleConfig = parseGoogleGtagConfig(flat)
 
   const candidates: Array<PixelProvider | null> = [
-    flat.tikTokPixels?.length ? tiktok({ pixelId: flat.tikTokPixels }) : null,
+    flat.tikTokPixels?.length
+      ? tiktok({
+          pixelId: flat.tikTokPixels,
+          enablePixelPurchaseEvent: flat.tikTokEnablePixelPurchaseEvent,
+        })
+      : null,
     flat.facebookPixels?.length ? facebook({ pixelId: flat.facebookPixels }) : null,
     flat.newsBreakPixels?.length ? newsbreak({ pixelId: flat.newsBreakPixels }) : null,
     flat.bigoPixels?.length ? bigo({ pixelId: flat.bigoPixels }) : null,

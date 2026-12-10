@@ -12,6 +12,25 @@ function asRecord(value: unknown): UnknownRecord | null {
     : null
 }
 
+/**
+ * 解析“默认为开、仅显式 false 关闭”的布尔开关：
+ * - undefined / null / 空字符串 → undefined（按默认 true 处理）
+ * - false / 0 / 'false'（忽略大小写和空格）→ false
+ * - 其余（true / 1 / 'true' 等）→ true
+ */
+function parseOptionalBoolean(value: unknown): boolean | undefined {
+  if (value == null) return undefined
+  if (typeof value === 'boolean') return value
+  if (typeof value === 'number') return value !== 0
+  if (typeof value === 'string') {
+    const trimmed = value.trim().toLowerCase()
+    if (!trimmed) return undefined
+    if (trimmed === 'false' || trimmed === '0') return false
+    if (trimmed === 'true' || trimmed === '1') return true
+  }
+  return Boolean(value)
+}
+
 function asStringList(value: unknown): string[] {
   if (typeof value === 'string') {
     const trimmed = value.trim()
@@ -134,6 +153,14 @@ export function flattenShopIntegrations(raw: UnknownRecord): FlatShopIntegration
       flat.tikTokEnablePostbackEvent = enabled
       flat.isEnableTikTokBackendReport = enabled
     }
+  }
+  const tikTokPixelPurchaseFlag = parseOptionalBoolean(
+    tikTok?.tikTokEnablePixelPurchaseEvent ?? raw.tikTokEnablePixelPurchaseEvent,
+  )
+  if (tikTokPixelPurchaseFlag !== undefined) {
+    flat.tikTokEnablePixelPurchaseEvent = tikTokPixelPurchaseFlag
+  } else {
+    delete flat.tikTokEnablePixelPurchaseEvent
   }
 
   if (newsBreak) {

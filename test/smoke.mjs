@@ -815,4 +815,71 @@ assert.equal(sinkEntries[0].funnelEvent, 'search')
 assert.equal(sinkEntries[0].props?.search_string, 'sink test')
 console.log('✓ logSink 自定义日志接收器正确')
 
+// ---------- 13. TikTok tikTokEnablePixelPurchaseEvent 开关（仅 false 跳过，true/空均上报） ----------
+sdk.resetDispatcher()
+sdk.resetPixelSdkConfig()
+sdk.configurePixelSdk({ enableLog: false, purchaseSettleMs: 0, tiktokPurchaseBlockedShopIds: [] })
+
+// 13a. 嵌套 tikTok.tikTokEnablePixelPurchaseEvent = false → 仅跳过 TikTok Purchase，不影响其他事件与其他平台
+await Pixel.init({
+  force: true,
+  lazy: false,
+  integrations: {
+    tikTok: { tikTokPixels: ['CFLAG123456'], tikTokEnablePixelPurchaseEvent: false },
+    facebook: { facebookPixels: ['fb_flag_1'] },
+  },
+})
+const ttFlagBefore1 = window.ttq.length
+const fbFlagBefore1 = window.fbq.queue.length
+await sdk.trackInitiateCheckout({ value: 29.9, currency: 'USD', checkoutId: 'chk_tt_flag_1' })
+await sdk.trackPurchase([], { orderId: 'ORD-FLAG-1', value: 29.9, currency: 'USD' }, 'chk_tt_flag_1')
+const ttAdded1 = Array.from(window.ttq).slice(ttFlagBefore1)
+assert.ok(
+  ttAdded1.some((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'InitiateCheckout'),
+  'tikTokEnablePixelPurchaseEvent=false 不应影响 TikTok InitiateCheckout',
+)
+assert.ok(
+  !ttAdded1.some((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'Purchase'),
+  'tikTokEnablePixelPurchaseEvent=false 应跳过 TikTok Purchase',
+)
+assert.ok(
+  window.fbq.queue.slice(fbFlagBefore1).some((a) => a[0] === 'track' && a[1] === 'Purchase'),
+  'tikTokEnablePixelPurchaseEvent=false 不应影响 Facebook Purchase',
+)
+
+// 13b. 扁平结构 + 字符串 'false' 也应跳过
+await Pixel.init({
+  force: true,
+  lazy: false,
+  integrations: { tikTokPixels: ['CFLAG123456'], tikTokEnablePixelPurchaseEvent: 'false' },
+})
+const ttFlagBefore2 = window.ttq.length
+await sdk.trackPurchase([], { orderId: 'ORD-FLAG-2', value: 19.9, currency: 'USD' }, 'chk_tt_flag_2')
+assert.ok(
+  !Array.from(window.ttq).slice(ttFlagBefore2).some((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'Purchase'),
+  '字符串 "false" 也应跳过 TikTok Purchase',
+)
+
+// 13c. true / null / '' / 未传 均正常上报
+for (const [label, flagVal] of [
+  ['true', true],
+  ['null', null],
+  ['empty', ''],
+  ['undefined', undefined],
+]) {
+  const integ =
+    flagVal === undefined
+      ? { tikTok: { tikTokPixels: ['CFLAG123456'] } }
+      : { tikTok: { tikTokPixels: ['CFLAG123456'], tikTokEnablePixelPurchaseEvent: flagVal } }
+  await Pixel.init({ force: true, lazy: false, integrations: integ })
+  const before = window.ttq.length
+  const oid = `ORD-FLAG-${label}`
+  await sdk.trackPurchase([], { orderId: oid, value: 39.9, currency: 'USD' }, `chk_${label}`)
+  assert.ok(
+    Array.from(window.ttq).slice(before).some((a) => Array.isArray(a) && a[0] === 'track' && a[1] === 'Purchase' && a[2].order_id === oid),
+    `tikTokEnablePixelPurchaseEvent=${label} 应正常上报 TikTok Purchase`,
+  )
+}
+console.log('✓ TikTok tikTokEnablePixelPurchaseEvent 开关（false 跳过 / true 或空正常上报）正确')
+
 console.log('\n全部冒烟测试通过 ✅')

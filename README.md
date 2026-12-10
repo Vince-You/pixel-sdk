@@ -156,7 +156,7 @@ await Pixel.init({ providers: [myPlatform] })
 
 | 平台 | `page_view` | `product_view` | `add_to_cart` | `search` | `begin_checkout` | `add_payment_info` | `place_an_order` | `purchase` |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| TikTok | ✅ (`Pageview`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `order_id` + `identify`，支持店铺黑名单) |
+| TikTok | ✅ (`Pageview`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | — | ✅ (`Purchase` + `order_id` + `identify`，支持 `tikTokEnablePixelPurchaseEvent` 开关与店铺黑名单) |
 | Facebook | ✅ (`PageView`) | ✅ (`ViewContent`) | ✅ (`AddToCart`) | ✅ (`Search`) | ✅ (`InitiateCheckout`) | ✅ (`AddPaymentInfo`) | ✅ (兜底 `InitiateCheckout`) | ✅ (`Purchase`) |
 | NewsBreak | ✅ (`pageload`) | ✅ (`view_content`) | ✅ (`add_to_cart`) | ✅ (`search`，关键词写入 `nb_value`) | ✅ (`initiate_checkout`) | ✅ (`add_payment_info` + `place_an_order`) | — | ✅ (`complete_payment` + `pixelv2`) |
 | Bigo | ✅ (`PageView`) | — | — | — | — | — | — | ✅ (`ec_purchase`) |

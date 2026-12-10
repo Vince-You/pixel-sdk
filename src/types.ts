@@ -165,6 +165,8 @@ export interface FlatShopIntegrations {
   tikTokAccessTokens?: string[]
   tikTokEnablePostbackEvent?: boolean
   isEnableTikTokBackendReport?: boolean
+  /** 是否允许前端 TikTok Pixel 上报 Purchase；仅显式为 false 时跳过，为 true 或空时默认上报 */
+  tikTokEnablePixelPurchaseEvent?: boolean
 
   newsBreakPixels?: string[]
   isEnableNBConversionAPI?: boolean

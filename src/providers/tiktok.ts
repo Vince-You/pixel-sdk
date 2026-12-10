@@ -68,6 +68,13 @@ export interface TikTokProviderOptions {
    * 传 [] 可显式禁用黑名单。
    */
   purchaseBlockedShopIds?: string[]
+  /**
+   * 是否允许前端 TikTok Pixel 上报 Purchase 事件（对应后台 tikTokEnablePixelPurchaseEvent）。
+   * 仅当显式为 false 时跳过 Purchase 上报；为 true 或空/未传时正常上报。
+   */
+  enablePixelPurchaseEvent?: boolean
+  /** 后台原始字段别名（与 enablePixelPurchaseEvent 等价，优先级低于前者） */
+  tikTokEnablePixelPurchaseEvent?: boolean
 }
 
 /**
@@ -315,6 +322,16 @@ export function tiktok(options: TikTokProviderOptions): PixelProvider | null {
 
         case 'purchase': {
           const purchaseEvent = options.eventMap?.purchase ?? 'Purchase'
+          const purchaseEventFlag =
+            options.enablePixelPurchaseEvent ?? options.tikTokEnablePixelPurchaseEvent
+          if (purchaseEventFlag === false) {
+            debugLog('TikTok Purchase disabled by tikTokEnablePixelPurchaseEvent=false, skipped')
+            return {
+              status: 'skipped',
+              platformEvent: purchaseEvent,
+              reason: 'purchase_event_disabled',
+            }
+          }
           if (isTikTokPurchaseBlockedShop(undefined, options.purchaseBlockedShopIds)) {
             debugLog('TikTok Purchase blocked by shopId blacklist, skipped:', getShopId())
             return {
